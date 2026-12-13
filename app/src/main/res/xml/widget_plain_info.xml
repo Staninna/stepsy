@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- fork: initial and picker layouts show the fork widget design -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="150dp"
     android:minHeight="40dp"
     android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_plain"
-    android:initialKeyguardLayout="@layout/widget_plain"
-    android:previewLayout="@layout/widget_plain_preview"
+    android:initialLayout="@layout/fork_widget_plain"
+    android:initialKeyguardLayout="@layout/fork_widget_plain"
+    android:previewLayout="@layout/fork_widget_plain_preview"
     android:orientation="horizontal"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen|keyguard"

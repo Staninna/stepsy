@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plain widget: "8,432 steps" with the number set large and bold. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/fork_widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/fork_widget_bg"
+        android:tint="@color/fork_widget_dynamic_surface" />
+
+    <TextView
+        android:id="@+id/fork_widget_steps"
+        android:textColor="@color/fork_widget_dynamic_on_surface"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical"
+        android:fontFamily="sans-serif-medium"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingHorizontal="20dp"
+        android:textSize="20sp" />
+</FrameLayout>

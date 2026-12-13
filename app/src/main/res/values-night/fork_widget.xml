@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ForkTheme's FallbackDark. -->
+    <color name="fork_widget_fixed_surface">#1C211C</color>
+    <color name="fork_widget_fixed_on_surface">#DFE4DC</color>
+    <color name="fork_widget_fixed_on_surface_variant">#C1C9BE</color>
+    <color name="fork_widget_fixed_primary">#97D5A0</color>
+    <color name="fork_widget_fixed_primary_container">#14512A</color>
+    <color name="fork_widget_fixed_on_primary_container">#B2F1BB</color>
+    <color name="fork_widget_fixed_track">#394B3B</color>
+</resources>

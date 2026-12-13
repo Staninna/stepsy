@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview background. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/fork_widget_dynamic_surface" />
+    <corners android:radius="@dimen/fork_widget_radius" />
+</shape>

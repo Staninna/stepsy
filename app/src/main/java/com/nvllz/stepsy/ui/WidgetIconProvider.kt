@@ -115,6 +115,7 @@ class WidgetIconProvider : AppWidgetProvider() {
         }
 
         fun updateWidget(context: Context, appWidgetId: Int, steps: Int) {
+            if (com.nvllz.stepsy.fork.widget.ForkWidgets.update(context, appWidgetId, steps, WidgetConfigType.ICON)) return // fork: Material You widget design
             val values = WidgetPrefs(context, appWidgetId)
                 .load(WidgetConfigType.ICON.defaultStepCountFormat)
             val remoteViews = buildRemoteViews(context, steps, values)
