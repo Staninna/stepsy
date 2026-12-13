@@ -193,7 +193,7 @@ internal class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            ToastHost(
+            com.nvllz.stepsy.fork.home.ForkToastHost( // fork: Expressive toast, same ToastState
                 state = toast,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
