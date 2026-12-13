@@ -48,7 +48,7 @@ Each fork change is either in a fork file or marked where it touches upstream, s
 sync merges cleanly and a conflict shows at a glance whose line it is.
 
 - **New code goes in fork files**: `app/src/main/java/com/nvllz/stepsy/fork/` (`theme/`, `common/`,
-  `home/`, `trends/`, `records/`, `settings/`, `onboarding/`, `widget/`, `data/`), tests in
+  `home/`, `trends/`, `records/`, `settings/`, `onboarding/`, `widget/`, `data/`, `day/`), tests in
   `app/src/test/java/com/nvllz/stepsy/fork/`. Resources get a `fork_` prefix
   (`values/fork_strings_<area>.xml`, `layout/fork_*`, `drawable/ic_fork_*`). Fork files need no markers.
 - **An upstream file gets a hook, not logic.** A hook is the smallest edit that hands off to fork
@@ -67,6 +67,16 @@ sync merges cleanly and a conflict shows at a glance whose line it is.
 
       grep -rn "fork" app/src/main app/build.gradle build.gradle gradle.properties | grep -v "/fork/"
 
+- **The sleep-based day lives in `fork/day/`** and owns the most hooks. The rule and its
+  thresholds are in `DayRule.kt`. `MotionService` feeds a wall-clock hour log
+  (`recordSlot`, `slotFor`, `flushSlots`, `seedSlots`) into its own database, `fork_day.db`
+  (tables `hours` and `days`), and hands each rollover to `DayHistory.onRollover`.
+  `Util.label`, `Util.calendar` and `Util.nextLabelChangeMs` ask `DayClock` first and fall back
+  to upstream's fixed day start when it returns null (setting off, hourly breakdown off, or no
+  day open yet). `App`, `Util.refreshDayStartCache`, `MotionService.onCreate` and
+  `BackupImport.finishImport` start it, refresh it, migrate history once and re-split imports.
+  Before any history re-split it writes a JSON backup to `files/fork_backups/` (newest 3 kept)
+  and to the auto-backup folder.
 - **In a sync conflict on a `fork:` line,** take upstream's version of the line and put the hook
   back on top of it.
 
@@ -85,3 +95,4 @@ sync, read upstream's diff for these and port what matters to the fork side:
 | `ui/Widget*Provider.kt`, `ui/widgetconfig/`, `res/layout/widget_*` | `fork/widget/` |
 | `ui/theme/` | `fork/theme/` |
 | New settings keys in `util/AppPreferences.kt` | the fork settings screen |
+| `service/MotionService.kt` (`recordSlot`, `slotFor`, `flushSlots`, `seedSlots`, the rollover in `handleStepUpdate`), `util/Util.kt` (`label`, `calendar`, `nextLabelChangeMs`), `util/BackupImport.kt`, the `History`/`Slots` schema in `util/Database.kt` | `fork/day/` |
