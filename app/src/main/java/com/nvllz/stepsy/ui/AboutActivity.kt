@@ -15,7 +15,7 @@ internal class AboutActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             com.nvllz.stepsy.fork.theme.ForkTheme { // fork: Material 3 Expressive theme
-                AboutScreen(onBack = { onBackPressedDispatcher.onBackPressed() })
+                com.nvllz.stepsy.fork.settings.ForkAboutScreen(onBack = { onBackPressedDispatcher.onBackPressed() }) // fork: Expressive about screen
             }
         }
     }
