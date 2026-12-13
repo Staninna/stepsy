@@ -63,8 +63,11 @@ internal object ScreenLog {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_USER_PRESENT)
             }
+            // Exported: SystemUI, an app and not the system, sends USER_PRESENT, and a receiver
+            // that isn't exported never gets it. All three are protected broadcasts that only
+            // the system and SystemUI can send.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                service.registerReceiver(r, filter, null, handler, Context.RECEIVER_NOT_EXPORTED)
+                service.registerReceiver(r, filter, null, handler, Context.RECEIVER_EXPORTED)
             } else {
                 service.registerReceiver(r, filter, null, handler)
             }
