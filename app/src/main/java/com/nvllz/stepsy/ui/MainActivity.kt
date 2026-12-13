@@ -157,7 +157,7 @@ internal class MainActivity : AppCompatActivity() {
                             },
                         )
                     } else {
-                        HomeScreen(
+                        com.nvllz.stepsy.fork.home.ForkHome( // fork: Material 3 Expressive home with Today, Trends and Records
                             steps = live.steps,
                             paused = paused,
                             onTogglePause = {

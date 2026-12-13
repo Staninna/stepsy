@@ -1,0 +1,335 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package com.nvllz.stepsy.fork.home
+
+import android.app.Activity
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.nvllz.stepsy.R
+import com.nvllz.stepsy.ui.AboutActivity
+import com.nvllz.stepsy.ui.DailyGoalsActivity
+import com.nvllz.stepsy.ui.SettingsActivity
+import com.nvllz.stepsy.ui.components.LocalToast
+import com.nvllz.stepsy.ui.components.ToastKind
+import com.nvllz.stepsy.ui.loadChartLine
+import com.nvllz.stepsy.ui.saveChartLine
+import com.nvllz.stepsy.util.Database
+import com.nvllz.stepsy.util.Util
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+
+/** The home destinations, switched from the bottom toolbar. */
+enum class HomeTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    TODAY(R.string.label_today, R.drawable.ic_steps),
+    TRENDS(R.string.fork_home_tab_trends, R.drawable.ic_fork_home_trends),
+    RECORDS(R.string.fork_home_tab_records, R.drawable.ic_trophy),
+}
+
+/** Height the floating toolbar takes at the bottom, on top of the navigation bar inset. */
+private val ToolbarSpace = FloatingToolbarDefaults.ContainerSize + FloatingToolbarDefaults.ScreenOffset + 16.dp
+
+/**
+ * The fork's home: Today, Trends and Records under one top bar, switched from a floating toolbar.
+ * Same parameters as upstream's HomeScreen, so MainActivity's call is a one-line hook. [onOpen]
+ * keeps upstream's contract; the milestone argument is always null (the fork has no badges).
+ */
+@Composable
+fun ForkHome(
+    steps: Int,
+    paused: Boolean,
+    onTogglePause: () -> Unit,
+    onPauseOptions: () -> Unit,
+    onUpdateSteps: (Int) -> Unit,
+    stepsBlocked: Boolean = false,
+    onFixSteps: () -> Unit = {},
+    onOpen: (Class<out Activity>, Int?) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val toast = LocalToast.current
+    var tab by rememberSaveable { mutableStateOf(HomeTab.TODAY) }
+    // Epoch day of the viewed day; -1 follows today.
+    var viewed by rememberSaveable { mutableLongStateOf(-1L) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    var chartLine by remember { mutableStateOf(loadChartLine(ctx)) }
+    var version by remember { mutableIntStateOf(0) }
+
+    val today = Util.logicalToday()
+    val day = if (viewed < 0) today else LocalDate.ofEpochDay(viewed).coerceAtMost(today)
+
+    LifecycleResumeEffect(Unit) {
+        version++
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(steps) {
+        delay(5_000)
+        version++
+    }
+    BackHandler(enabled = tab != HomeTab.TODAY) { tab = HomeTab.TODAY }
+    BackHandler(enabled = tab == HomeTab.TODAY && day != today) { viewed = -1L }
+
+    val state = rememberTodayState(steps, paused, stepsBlocked, day, chartLine, version)
+
+    fun selectDay(d: LocalDate) {
+        viewed = if (d >= today) -1L else d.toEpochDay()
+    }
+
+    fun saveSteps(n: Int) {
+        if (day == today) {
+            onUpdateSteps(n)
+        } else {
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    val db = Database.getInstance(ctx)
+                    val date = day.toString()
+                    val previous = db.getSumSteps(date, date)
+                    db.addEntry(date, n)
+                    val delta = n - previous
+                    if (delta != 0 && db.hasSlots(date)) db.addAdjust(date, 24 * 60, delta)
+                }
+                version++
+            }
+        }
+        toast.show(ctx.getString(R.string.steps_updated), ToastKind.SUCCESS)
+    }
+
+    val actions = TodayActions(
+        onSelectDay = ::selectDay,
+        onTogglePause = onTogglePause,
+        onPauseOptions = onPauseOptions,
+        onSaveSteps = ::saveSteps,
+        onFixSteps = onFixSteps,
+        onOpenGoals = { onOpen(DailyGoalsActivity::class.java, null) },
+        onChartLine = { line ->
+            chartLine = line
+            saveChartLine(ctx, line)
+        },
+    )
+
+    HomeScaffold(
+        tab = tab,
+        onTab = { tab = it },
+        title = when (tab) {
+            HomeTab.TODAY -> dayTitle(day, today)
+            else -> stringResource(tab.label)
+        },
+        subtitle = if (tab == HomeTab.TODAY) state.dateLabel else null,
+        actions = {
+            if (tab == HomeTab.TODAY) {
+                AnimatedVisibility(day != today) {
+                    IconButton(onClick = { viewed = -1L }) {
+                        Icon(painterResource(R.drawable.ic_fork_home_today), stringResource(R.string.fork_home_back_to_today), Modifier.size(24.dp))
+                    }
+                }
+                IconButton(onClick = { showCalendar = true }) {
+                    Icon(painterResource(R.drawable.ic_fork_home_calendar), stringResource(R.string.fork_home_pick_day), Modifier.size(24.dp))
+                }
+            }
+            HomeMenu(onOpen)
+        },
+    ) { shown, padding ->
+        when (shown) {
+            HomeTab.TODAY -> TodayScreen(
+                state = state,
+                actions = actions,
+                contentPadding = padding,
+                showCalendar = showCalendar,
+                onCalendarDismiss = { showCalendar = false },
+            )
+            HomeTab.TRENDS -> com.nvllz.stepsy.fork.trends.TrendsTab(Modifier.fillMaxSize(), padding)
+            HomeTab.RECORDS -> com.nvllz.stepsy.fork.records.RecordsTab(Modifier.fillMaxSize(), padding)
+        }
+    }
+}
+
+@Composable
+private fun dayTitle(day: LocalDate, today: LocalDate): String = when (day) {
+    today -> stringResource(R.string.label_today)
+    today.minusDays(1) -> stringResource(R.string.fork_home_yesterday)
+    else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+}
+
+/** Settings as an icon, the rest of upstream's home menu (daily goal, about) in an overflow menu. */
+@Composable
+private fun HomeMenu(onOpen: (Class<out Activity>, Int?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { onOpen(SettingsActivity::class.java, null) }) {
+        Icon(painterResource(R.drawable.ic_fork_home_settings), stringResource(R.string.settings), Modifier.size(24.dp))
+    }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_fork_home_more), stringResource(R.string.fork_home_more), Modifier.size(24.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
+            listOf(
+                Triple(R.drawable.ic_target, R.string.fork_home_daily_goal, DailyGoalsActivity::class.java),
+                Triple(R.drawable.ic_info, R.string.about_stepsy, AboutActivity::class.java),
+            ).forEach { (icon, label, cls) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    onClick = {
+                        open = false
+                        onOpen(cls, null)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Stateless frame of the home: a collapsing top bar per destination, the destination's content
+ * and the floating toolbar. [content] gets the padding for the top bar, the system bars and the
+ * toolbar.
+ */
+@Composable
+internal fun HomeScaffold(
+    tab: HomeTab,
+    onTab: (HomeTab) -> Unit,
+    title: String,
+    subtitle: String?,
+    actions: @Composable RowScope.() -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (tab: HomeTab, padding: PaddingValues) -> Unit,
+) {
+    // One scroll state per destination, so switching tabs doesn't carry a collapsed bar over.
+    val behaviors = HomeTab.entries.associateWith { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
+    val behavior = behaviors.getValue(tab)
+    val direction = LocalLayoutDirection.current
+
+    Scaffold(
+        modifier = modifier.nestedScroll(behavior.nestedScrollConnection),
+        topBar = {
+            MediumFlexibleTopAppBar(
+                title = { Text(title, maxLines = 1) },
+                subtitle = subtitle?.let { { Text(it, maxLines = 1) } },
+                actions = actions,
+                scrollBehavior = behavior,
+            )
+        },
+    ) { inner ->
+        val padding = PaddingValues(
+            start = inner.calculateStartPadding(direction),
+            end = inner.calculateEndPadding(direction),
+            top = inner.calculateTopPadding(),
+            bottom = inner.calculateBottomPadding() + ToolbarSpace,
+        )
+        val enter = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val exit = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        Box(Modifier.fillMaxSize()) {
+            AnimatedContent(
+                targetState = tab,
+                transitionSpec = { fadeIn(enter) togetherWith fadeOut(exit) },
+                label = "homeTab",
+            ) { shown -> content(shown, padding) }
+            HomeToolbar(
+                tab = tab,
+                onTab = onTab,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .offset(y = -FloatingToolbarDefaults.ScreenOffset),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeToolbar(tab: HomeTab, onTab: (HomeTab) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    HorizontalFloatingToolbar(
+        expanded = true,
+        modifier = modifier,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+    ) {
+        HomeTab.entries.forEach { destination ->
+            val checked = destination == tab
+            val label = stringResource(destination.label)
+            ToggleButton(
+                checked = checked,
+                onCheckedChange = { onTab(destination) },
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = Color.Transparent,
+                    contentColor = colors.onPrimaryContainer,
+                    checkedContainerColor = colors.primary,
+                    checkedContentColor = colors.onPrimary,
+                ),
+                // The label shows only on the checked one; the others carry it as a description.
+                modifier = Modifier.heightIn(min = 48.dp).semantics { if (!checked) contentDescription = label },
+            ) {
+                Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp))
+                AnimatedVisibility(
+                    visible = checked,
+                    enter = expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeIn(),
+                    exit = shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()) + fadeOut(),
+                ) {
+                    androidx.compose.foundation.layout.Row {
+                        Spacer(Modifier.width(8.dp))
+                        Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}

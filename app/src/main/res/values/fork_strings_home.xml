@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shell -->
+    <string name="fork_home_tab_trends">Trends</string>
+    <string name="fork_home_tab_records">Records</string>
+    <string name="fork_home_more">More options</string>
+    <string name="fork_home_daily_goal">Daily goal</string>
+    <string name="fork_home_pick_day">Pick a day</string>
+    <string name="fork_home_back_to_today">Back to today</string>
+    <string name="fork_home_yesterday">Yesterday</string>
+
+    <!-- Today: hero -->
+    <string name="fork_home_goal_of">of %1$s</string>
+    <string name="fork_home_goal_of_laps">of %1$s · %2$s</string>
+    <string name="fork_home_goal_reached">Goal reached</string>
+    <string name="fork_home_set_goal">Set a daily goal</string>
+    <string name="fork_home_paused">Counting paused</string>
+    <string name="fork_home_pause_options">Pause options</string>
+    <string name="fork_home_edit_steps">Edit steps</string>
+    <string name="fork_home_hero_description">%1$s steps, %2$d%% of your goal</string>
+
+    <!-- Today: stats -->
+    <string name="fork_home_distance">Distance</string>
+    <string name="fork_home_calories">Calories</string>
+    <string name="fork_home_active_hours">Active hours</string>
+    <string name="fork_home_streak">Goal streak</string>
+    <string name="fork_home_no_value">–</string>
+    <string name="fork_home_usual_title">Compared to your usual</string>
+    <string name="fork_home_usual_ahead">%1$s ahead of a usual %2$s</string>
+    <string name="fork_home_usual_behind">%1$s behind a usual %2$s</string>
+    <string name="fork_home_usual_even">Right on pace for a usual %1$s</string>
+    <string name="fork_home_usual_detail">Usually %1$s steps by %2$s</string>
+    <string name="fork_home_trend_title">7-day average</string>
+    <string name="fork_home_trend_detail">30-day average: %1$s</string>
+    <string name="fork_home_trend_percent">%1$+d%%</string>
+
+    <!-- Today: hourly chart -->
+    <string name="fork_home_hourly_hint">Tap a bar to see its steps</string>
+    <string name="fork_home_hourly_hint_line">Tap the chart to see your steps by that hour</string>
+    <string name="fork_home_hourly_selected">%1$s – %2$s: %3$s steps</string>
+    <string name="fork_home_hourly_total">%1$s steps by %2$s</string>
+    <string name="fork_home_chart_bars">Bars</string>
+    <string name="fork_home_chart_line">Line</string>
+
+    <!-- Today: week strip and calendar -->
+    <string name="fork_home_day_description">%1$s, %2$s steps</string>
+    <string name="fork_home_previous_month">Previous month</string>
+    <string name="fork_home_next_month">Next month</string>
+
+    <!-- Today: edit steps -->
+    <string name="fork_home_edit_title">Edit steps</string>
+    <string name="fork_home_edit_field">Steps</string>
+    <string name="fork_home_save">Save</string>
+    <string name="fork_home_confirm_lower_title">Lower the step count?</string>
+    <string name="fork_home_confirm_lower">Lower it</string>
+</resources>
