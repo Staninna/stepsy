@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_widget_title_icon">Steps and distance widget</string>
+    <string name="fork_widget_title_compact">Compact widget</string>
+    <string name="fork_widget_title_plain">Plain widget</string>
+    <string name="fork_widget_title_ring">Goal ring widget</string>
+    <string name="fork_widget_cancel">Cancel</string>
+
+    <string name="fork_widget_section_look">Look</string>
+    <string name="fork_widget_section_content">Content</string>
+    <string name="fork_widget_section_goal">Goal reached</string>
+
+    <string name="fork_widget_dynamic_colors">Wallpaper colors</string>
+    <string name="fork_widget_dynamic_colors_summary">Use your wallpaper\'s colors instead of Stepsy green</string>
+    <string name="fork_widget_text_scale">Content size</string>
+    <string name="fork_widget_bg_opacity">Background opacity</string>
+    <string name="fork_widget_reached_summary">The ring and count switch to this color once you hit your daily goal</string>
+
+    <string name="fork_widget_color_default">Theme color</string>
+    <string name="fork_widget_color_green">Green</string>
+    <string name="fork_widget_color_red">Red</string>
+    <string name="fork_widget_color_blue">Blue</string>
+    <string name="fork_widget_color_orange">Orange</string>
+    <string name="fork_widget_color_pink">Pink</string>
+</resources>

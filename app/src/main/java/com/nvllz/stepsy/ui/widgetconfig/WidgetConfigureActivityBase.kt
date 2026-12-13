@@ -31,8 +31,8 @@ abstract class WidgetConfigureActivityBase(private val type: WidgetConfigType) :
         val initial = WidgetPrefs(this, appWidgetId).load(type.defaultStepCountFormat)
 
         setContent {
-            StepsyTheme {
-                WidgetConfigScreen(
+            com.nvllz.stepsy.fork.theme.ForkTheme { // fork: Material You config screen
+                com.nvllz.stepsy.fork.widget.ForkWidgetConfigScreen( // fork: Material You config screen
                     type = type,
                     appWidgetId = appWidgetId,
                     initial = initial,
