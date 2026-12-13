@@ -49,8 +49,7 @@ android {
             manifestPlaceholders = [icon: "@drawable/ic_launcher"]
             minifyEnabled true
             shrinkResources true
-            // Unsigned when keystore.jks is absent; the fork's release pipeline signs with apksigner.
-            if (file("keystore.jks").exists()) signingConfig signingConfigs.release
+            if (file("keystore.jks").exists()) signingConfig signingConfigs.release // fork: unsigned without keystore.jks, CI signs with apksigner
         }
     }
     compileOptions {

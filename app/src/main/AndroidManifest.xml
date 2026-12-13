@@ -21,11 +21,12 @@
         android:name="android.hardware.sensor.stepcounter"
         android:required="true" />
 
+    <!-- fork: Seedvault backup rules (dataExtractionRules, fullBackupContent) -->
     <application
         android:name=".App"
         android:allowBackup="true"
-        android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/fork_data_extraction_rules"
+        android:fullBackupContent="@xml/fork_backup_rules"
         android:icon="${icon}"
         android:label="@string/app_name"
         android:hasFragileUserData="true"
