@@ -35,18 +35,18 @@ fun TimePickerDialog(
     val colors = TimePickerDefaults.colors(
         clockDialColor = StepsyTheme.colors.muted,
         clockDialSelectedContentColor = StepsyTheme.colors.background,
-        clockDialUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
+        clockDialContentColor = MaterialTheme.colorScheme.onSurface, // fork: renamed in material3 1.5
         selectorColor = StepsyTheme.colors.accent,
         containerColor = StepsyTheme.colors.dialogSurface,
         periodSelectorBorderColor = StepsyTheme.colors.accent,
         periodSelectorSelectedContainerColor = StepsyTheme.colors.accent,
-        periodSelectorUnselectedContainerColor = Color.Transparent,
+        periodSelectorContainerColor = Color.Transparent, // fork: renamed in material3 1.5
         periodSelectorSelectedContentColor = StepsyTheme.colors.background,
-        periodSelectorUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
+        periodSelectorContentColor = MaterialTheme.colorScheme.onSurface, // fork: renamed in material3 1.5
         timeSelectorSelectedContainerColor = StepsyTheme.colors.accent,
-        timeSelectorUnselectedContainerColor = StepsyTheme.colors.muted,
+        timeSelectorContainerColor = StepsyTheme.colors.muted, // fork: renamed in material3 1.5
         timeSelectorSelectedContentColor = StepsyTheme.colors.background,
-        timeSelectorUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
+        timeSelectorContentColor = MaterialTheme.colorScheme.onSurface, // fork: renamed in material3 1.5
     )
     StepsyDialog(
         title = title,
@@ -55,7 +55,7 @@ fun TimePickerDialog(
         onConfirm = { onConfirm(state.hour, state.minute) },
     ) {
         if (compact) {
-            TimeInput(state = state, modifier = Modifier.fillMaxWidth(), colors = colors)
+            TimeInput(state = state, modifier = Modifier.fillMaxWidth()) // fork: TimeInput takes TimeInputColors in material3 1.5
         } else {
             TimePicker(
                 state = state,

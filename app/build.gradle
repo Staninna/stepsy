@@ -1,14 +1,14 @@
 plugins {
     id 'com.android.application'
     id 'kotlin-android'
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.3.10" // fork: matches Kotlin 2.3
 }
 
 android { buildFeatures { compose = true } }
 
 android {
     namespace 'com.nvllz.stepsy'
-    compileSdk 36
+    compileSdk { version = release(37) { minorApiLevel = 2 } } // fork: Compose 1.13 needs the 37.2 SDK
     defaultConfig {
         applicationId "com.nvllz.stepsy"
         minSdkVersion 26
@@ -53,15 +53,17 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
+        sourceCompatibility JavaVersion.VERSION_11 // fork: Compose 1.12+ is JVM 11 bytecode
+        targetCompatibility JavaVersion.VERSION_11 // fork: Compose 1.12+ is JVM 11 bytecode
     }
     kotlinOptions {
-        jvmTarget = '1.8'
+        jvmTarget = '11' // fork: Compose 1.12+ is JVM 11 bytecode
     }
     buildFeatures {
         buildConfig = true
+        resValues = true // fork: AGP 9 turns resValue off by default
     }
+    testOptions { unitTests { includeAndroidResources = true } } // fork: Robolectric screenshot tests
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
@@ -86,12 +88,19 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation 'com.google.android.material:material:1.14.0'
 
-    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00")) // fork: Material 3 1.5 (Expressive)
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation "androidx.work:work-runtime-ktx:2.10.1"
+
+    // fork: Expressive shapes, Robolectric screenshot tests
+    implementation "androidx.graphics:graphics-shapes:1.1.0"
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.robolectric:robolectric:4.18.1"
+    testImplementation "androidx.compose.ui:ui-test-junit4"
+    debugImplementation "androidx.compose.ui:ui-test-manifest"
 
     fullImplementation 'com.google.android.gms:play-services-base:18.11.1'
     fullImplementation 'com.google.android.gms:play-services-location:21.4.0'
