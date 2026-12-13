@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything goes in: step history database, settings, widget and pause state.
+     The auto-backup folder permission does not survive a restore; the app notices and clears it. -->
+<data-extraction-rules>
+    <cloud-backup />
+    <device-transfer />
+</data-extraction-rules>
