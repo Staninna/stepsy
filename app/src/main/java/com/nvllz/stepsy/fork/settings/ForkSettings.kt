@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
 import androidx.datastore.preferences.core.edit
 import com.nvllz.stepsy.BuildConfig
+import com.nvllz.stepsy.fork.day.DayClock
+import com.nvllz.stepsy.fork.day.DayHistory
 import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.common.Group
 import com.nvllz.stepsy.fork.common.ListRow
@@ -89,6 +91,8 @@ data class SettingsState(
     val fullBuild: Boolean = false,
     val vehicleFilter: Boolean = false,
     val hourlyBreakdown: Boolean = true,
+    /** "Day ends when you sleep"; it only applies with the hourly breakdown on. */
+    val dynamicDay: Boolean = true,
     val dayStartHour: Int = 0,
     val dateFormat: String = "yyyy-MM-dd",
     val firstDayOfWeek: Int = 2,
@@ -108,6 +112,7 @@ internal class SettingsActions(
     val setVehicleFilter: (Boolean) -> Unit = {},
     val setHourlyBreakdown: (on: Boolean, clearData: Boolean) -> Unit = { _, _ -> },
     val setUnitSystem: (String) -> Unit = {},
+    val setDynamicDay: (Boolean) -> Unit = {},
     val setDayStart: (Int) -> Unit = {},
     val setDateFormat: (String) -> Unit = {},
     val setFirstDay: (Int) -> Unit = {},
@@ -142,6 +147,7 @@ fun ForkSettingsScreen(onBack: () -> Unit) {
     val vehicle by prefsState({ AppPreferences.vehicleFilterEnabledFlow() }, { AppPreferences.vehicleFilterEnabled })
     val hourly by prefsState({ AppPreferences.hourlyBreakdownFlow() }, { AppPreferences.hourlyBreakdown })
     val goal by prefsState({ AppPreferences.dailyGoalTargetFlow() }, { AppPreferences.dailyGoalTarget })
+    var dynamicDay by remember { mutableStateOf(DayClock.dynamicSetting(ctx)) }
 
     val fullBuild = BuildConfig.HAS_PROPRIETARY_LIBRARIES
     val playServices = remember { fullBuild && isPlayServicesAvailable(ctx) }
@@ -172,6 +178,7 @@ fun ForkSettingsScreen(onBack: () -> Unit) {
         fullBuild = fullBuild,
         vehicleFilter = vehicle,
         hourlyBreakdown = hourly,
+        dynamicDay = dynamicDay,
         dayStartHour = dayStart,
         dateFormat = dateFormat,
         firstDayOfWeek = firstDay,
@@ -195,10 +202,22 @@ fun ForkSettingsScreen(onBack: () -> Unit) {
         setHourlyBreakdown = { on, clear ->
             scope.launch {
                 AppPreferences.dataStore.edit { it[AppPreferences.PreferenceKeys.HOURLY_BREAKDOWN] = on }
+                if (!on && clear) withContext(Dispatchers.IO) { DayHistory.clearWallLog(ctx) }
                 pushHourly(!on && clear)
             }
         },
         setUnitSystem = { v -> edit { it[AppPreferences.PreferenceKeys.UNIT_SYSTEM] = v } },
+        setDynamicDay = { on ->
+            dynamicDay = on
+            scope.launch {
+                val done = withContext(Dispatchers.IO) { runCatching { DayHistory.switchRule(ctx, on) }.isSuccess }
+                dynamicDay = DayClock.dynamicSetting(ctx)
+                toast.show(
+                    ctx.getString(if (done) R.string.fork_day_resplit_done else R.string.fork_day_resplit_failed),
+                    if (done) ToastKind.SUCCESS else ToastKind.ERROR,
+                )
+            }
+        },
         setDayStart = { chosen ->
             scope.launch {
                 val nowMs = System.currentTimeMillis()
@@ -240,13 +259,17 @@ fun ForkSettingsScreen(onBack: () -> Unit) {
         openAbout = { ctx.startActivity(Intent(ctx, AboutActivity::class.java)) },
         generateMockData = { r ->
             scope.launch {
-                withContext(Dispatchers.IO) { MockData.generateAndStore(ctx, r.days, r.hourly, r.effort, r.focus) }
+                withContext(Dispatchers.IO) {
+                    MockData.generateAndStore(ctx, r.days, r.hourly, r.effort, r.focus)
+                    DayHistory.resync(ctx)
+                }
             }
         },
         clearData = { steps, settings, hourlyData ->
             scope.launch {
                 withContext(Dispatchers.IO) {
                     if (steps) DebugTools.clearAllSteps(ctx)
+                    if (steps || hourlyData) DayHistory.clearWallLog(ctx)
                     if (settings) DebugTools.clearSettings(ctx)
                 }
                 if (hourlyData) pushHourly(true)
@@ -334,7 +357,17 @@ internal fun SettingsContent(
                 checked = state.hourlyBreakdown,
             ) { on -> if (on) actions.setHourlyBreakdown(true, false) else sheet = SettingsSheet.HourlyOff }
             link(s(R.string.unit_system), units.labelOf(unitValue), R.drawable.ic_unit) { sheet = SettingsSheet.UnitSystem }
-            link(s(R.string.day_start_title), hourFormat.format(LocalTime.of(state.dayStartHour, 0)), R.drawable.ic_clock) { sheet = SettingsSheet.DayStart }
+            toggle(
+                s(R.string.fork_day_dynamic_title),
+                s(if (state.hourlyBreakdown) R.string.fork_day_dynamic_summary else R.string.fork_day_dynamic_needs_hourly),
+                R.drawable.ic_night,
+                checked = state.dynamicDay && state.hourlyBreakdown,
+                enabled = state.hourlyBreakdown,
+                onCheckedChange = actions.setDynamicDay,
+            )
+            if (!state.dynamicDay || !state.hourlyBreakdown) {
+                link(s(R.string.day_start_title), hourFormat.format(LocalTime.of(state.dayStartHour, 0)), R.drawable.ic_clock) { sheet = SettingsSheet.DayStart }
+            }
             link(s(R.string.date_format), state.dateFormat, R.drawable.ic_dateformat) { sheet = SettingsSheet.DateFormat }
             link(
                 s(R.string.first_day_of_the_week),

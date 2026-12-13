@@ -60,7 +60,8 @@ internal object DayHistory {
     /**
      * The setting changed: re-split all history for [dynamic] while the service holds its writes,
      * then reload the service the way an import does. Call off the main thread. Returns the backup
-     * file, or null when nothing was rewritten.
+     * file, or null when there was no history to back up. Throws when the re-split failed,
+     * after putting the setting back.
      */
     fun switchRule(context: Context, dynamic: Boolean): File? = synchronized(lock) {
         DayClock.setDynamicSetting(context, dynamic)
@@ -75,6 +76,8 @@ internal object DayHistory {
             DayClock.prefs(context).edit().putBoolean(KEY_MIGRATED, true).commit()
         } catch (e: Exception) {
             Log.e(TAG, "History re-split failed", e)
+            DayClock.setDynamicSetting(context, !dynamic)
+            throw e
         } finally {
             writeTodayPrefs(context)
             reloadService(context, held)
