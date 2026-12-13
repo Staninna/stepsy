@@ -144,7 +144,7 @@ internal class MainActivity : AppCompatActivity() {
                     label = "homeGate",
                 ) { showOnboarding ->
                     if (showOnboarding) {
-                        OnboardingFlow(
+                        com.nvllz.stepsy.fork.onboarding.ForkOnboarding( // fork: Expressive onboarding, same flow
                             steps = live.steps,
                             canTrack = canTrack,
                             onTrackingChanged = { canTrack = ctx.canTrackSteps() },
