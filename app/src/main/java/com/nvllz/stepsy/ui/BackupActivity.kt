@@ -31,9 +31,9 @@ class BackupActivity : AppCompatActivity() {
                 val toast = rememberToastState()
                 Box(Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalToast provides toast) {
-                        BackupScreen(onBack = { onBackPressedDispatcher.onBackPressed() })
+                        com.nvllz.stepsy.fork.settings.ForkBackupScreen(onBack = { onBackPressedDispatcher.onBackPressed() }) // fork: Expressive backup screen
                     }
-                    ToastHost(
+                    com.nvllz.stepsy.fork.home.ForkToastHost( // fork: Expressive toast, same ToastState
                         state = toast,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
