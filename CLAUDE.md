@@ -70,7 +70,14 @@ sync merges cleanly and a conflict shows at a glance whose line it is.
 - **The sleep-based day lives in `fork/day/`** and owns the most hooks. The rule and its
   thresholds are in `DayRule.kt`. `MotionService` feeds a wall-clock hour log
   (`recordSlot`, `slotFor`, `flushSlots`, `seedSlots`) into its own database, `fork_day.db`
-  (tables `hours` and `days`), and hands each rollover to `DayHistory.onRollover`.
+  (tables `hours`, `days` and `screen`), and hands each rollover to `DayHistory.onRollover`.
+  `MotionService.onCreate` and `onDestroy` start and stop `ScreenLog`, a runtime receiver for
+  screen on, off and unlock that writes the `screen` table with a marker for each recording
+  start and stop. Nights the screen was recorded through use screen use as a sleep signal;
+  others keep the step rule. `days.start_by` says what started each day (`screen`, `steps`,
+  `cutoff`). A screen session that starts a day does so once it lasts long enough, so
+  `ScreenLog` times a check for that moment and hands the rollover to the service as a
+  `FORCE_UPDATE`.
   `Util.label`, `Util.calendar` and `Util.nextLabelChangeMs` ask `DayClock` first and fall back
   to upstream's fixed day start when it returns null (setting off, hourly breakdown off, or no
   day open yet). `App`, `Util.refreshDayStartCache`, `MotionService.onCreate` and
@@ -95,4 +102,4 @@ sync, read upstream's diff for these and port what matters to the fork side:
 | `ui/Widget*Provider.kt`, `ui/widgetconfig/`, `res/layout/widget_*` | `fork/widget/` |
 | `ui/theme/` | `fork/theme/` |
 | New settings keys in `util/AppPreferences.kt` | the fork settings screen |
-| `service/MotionService.kt` (`recordSlot`, `slotFor`, `flushSlots`, `seedSlots`, the rollover in `handleStepUpdate`), `util/Util.kt` (`label`, `calendar`, `nextLabelChangeMs`), `util/BackupImport.kt`, the `History`/`Slots` schema in `util/Database.kt` | `fork/day/` |
+| `service/MotionService.kt` (`recordSlot`, `slotFor`, `flushSlots`, `seedSlots`, the rollover in `handleStepUpdate`, `onCreate`/`onDestroy` for `ScreenLog`), `util/Util.kt` (`label`, `calendar`, `nextLabelChangeMs`), `util/BackupImport.kt`, the `History`/`Slots` schema in `util/Database.kt` | `fork/day/` |
