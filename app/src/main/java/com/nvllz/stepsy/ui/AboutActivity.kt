@@ -14,7 +14,7 @@ internal class AboutActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            StepsyTheme {
+            com.nvllz.stepsy.fork.theme.ForkTheme { // fork: Material 3 Expressive theme
                 AboutScreen(onBack = { onBackPressedDispatcher.onBackPressed() })
             }
         }

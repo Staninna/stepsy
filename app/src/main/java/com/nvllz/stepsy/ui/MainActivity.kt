@@ -71,7 +71,7 @@ internal class MainActivity : AppCompatActivity() {
                 "dark" -> Configuration.UI_MODE_NIGHT_YES
                 else -> if (systemDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
             }
-            StepsyTheme(uiModeOverride = override) {
+            com.nvllz.stepsy.fork.theme.ForkTheme(uiModeOverride = override) { // fork: Material 3 Expressive theme
                 Root()
             }
         }

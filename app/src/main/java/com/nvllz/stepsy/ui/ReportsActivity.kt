@@ -24,7 +24,7 @@ class ReportsActivity : AppCompatActivity() {
         val bootRange = parseBootRange(intent)
 
         setContent {
-            StepsyTheme {
+            com.nvllz.stepsy.fork.theme.ForkTheme { // fork: Material 3 Expressive theme
                 ReportsScreen(
                     onBack = { onBackPressedDispatcher.onBackPressed() },
                     boot = boot,

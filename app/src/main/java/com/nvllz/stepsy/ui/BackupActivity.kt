@@ -27,7 +27,7 @@ class BackupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            StepsyTheme {
+            com.nvllz.stepsy.fork.theme.ForkTheme { // fork: Material 3 Expressive theme
                 val toast = rememberToastState()
                 Box(Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalToast provides toast) {

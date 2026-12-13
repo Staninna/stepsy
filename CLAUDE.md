@@ -1,0 +1,85 @@
+# Stepsy: droid fork
+
+A personal fork of nvllz/stepsy, maintained as a droid app and shipped as signed GitHub releases.
+The fork replaces every screen, dialog and widget with a Material 3 Expressive UI (wallpaper
+colors, Expressive shapes and motion), drops the milestone badges and adds more stats. Step
+counting, storage and backups stay upstream's. Load the droid skill with `/droid` before any
+branch, sync, signing or release work.
+
+## This repo
+
+- `origin` is the fork (Staninna/stepsy), `upstream` is the original (nvllz/stepsy).
+- `my-main` holds all fork work and is the GitHub default branch. `master` mirrors `upstream/master`.
+- Install mode: replace. The fork keeps `com.nvllz.stepsy`. Users move over by exporting a backup
+  in upstream Stepsy and importing it in the fork, so the backup format stays upstream's.
+- Release build: `:app:assembleFossRelease` (the `foss` flavor, no Google Play services), JDK 21.
+  Unit and screenshot tests: `./gradlew :app:testFossDebugUnitTest`.
+- Build tooling is ahead of upstream: AGP 9 with `android.builtInKotlin=false` and
+  `android.newDsl=false` so upstream's Groovy DSL keeps working, Kotlin 2.3, compileSdk 37.2,
+  JVM 11, material3 1.5. targetSdk and minSdk stay upstream's.
+- `.github/workflows/release.yml` is the droid release workflow. Upstream's `android.yml` fails on
+  every push (retired `upload-artifact@v1`); leave it alone.
+
+## Ground rules
+
+- **A push to `my-main` is a release.** CI tags it `v<versionName>-fork.<n>`; the tip commit's body
+  becomes the release notes. Merge upstream in, never rebase.
+- **Heavy work goes through the shared queue:** `~/code/android-apps/heavy.sh run stepsy -- ./gradlew …`.
+- **Test on the emulator, never on a physical phone.** `~/code/android-apps/emu.sh` manages the
+  shared one.
+- **Verify before committing:** unit tests and the debug build. Before pushing, also
+  `:app:assembleFossRelease`: R8 problems only show up there.
+- **Signing keys are hands-off.** Only the droid scripts touch them.
+- **Backups:** Seedvault backup-ready through `res/xml/fork_data_extraction_rules.xml`; everything
+  goes in. Check it again when a change adds or moves stored data.
+
+## Seeing the UI without a phone
+
+Every fork screen has a Robolectric screenshot test that writes PNGs to
+`app/build/fork-screenshots/` (helper: `app/src/test/java/com/nvllz/stepsy/fork/ScreenshotSupport.kt`).
+Run the unit tests and look at them after any UI change. They render on sdk 30, so the fallback
+palette shows; on a phone the colors follow the wallpaper.
+
+## Fork code and hooks
+
+Each fork change is either in a fork file or marked where it touches upstream, so every upstream
+sync merges cleanly and a conflict shows at a glance whose line it is.
+
+- **New code goes in fork files**: `app/src/main/java/com/nvllz/stepsy/fork/` (`theme/`, `common/`,
+  `home/`, `trends/`, `records/`, `settings/`, `onboarding/`, `widget/`, `data/`), tests in
+  `app/src/test/java/com/nvllz/stepsy/fork/`. Resources get a `fork_` prefix
+  (`values/fork_strings_<area>.xml`, `layout/fork_*`, `drawable/ic_fork_*`). Fork files need no markers.
+- **An upstream file gets a hook, not logic.** A hook is the smallest edit that hands off to fork
+  code, usually one call. Once it needs more than a call and a condition, move the body into a fork
+  file and call that.
+- **Every changed upstream line carries `fork: <why>`** in the file's comment syntax (`//` in
+  Kotlin and Gradle, `#` in properties, `<!-- -->` in XML). A hook spanning several lines gets the
+  comment on the line above it.
+- **Call fork code fully qualified** (`com.nvllz.stepsy.fork.theme.ForkTheme(…)`), so the upstream
+  import block stays untouched.
+- **Upstream screens stay as dead code.** Leaving them avoids modify/delete conflicts; R8 strips them.
+- **Fork screens reuse upstream's data layer** (`Database`, `AppPreferences`, `HomeData`,
+  `ReportCompute`, `ReportData`, `AchievementsData`, `StepUpdates`, `MotionService` intents) through
+  its public API. Pure stat logic the fork adds lives in `fork/data/` with unit tests.
+- **Every hook, in one list:**
+
+      grep -rn "fork" app/src/main app/build.gradle build.gradle gradle.properties | grep -v "/fork/"
+
+- **In a sync conflict on a `fork:` line,** take upstream's version of the line and put the hook
+  back on top of it.
+
+## Sync checklist
+
+Upstream changes to screens the fork replaced merge cleanly but don't show up in the app. After a
+sync, read upstream's diff for these and port what matters to the fork side:
+
+| Upstream | Fork |
+|---|---|
+| `ui/HomeScreen.kt`, `ui/HomeData.kt`, `ui/MainActivity.kt` | `fork/home/` |
+| `ui/ReportsScreen.kt`, `util/Report*.kt` | `fork/trends/` |
+| `ui/AchievementsScreen.kt`, `ui/AchievementsData.kt` | `fork/records/` |
+| `ui/SettingsScreen.kt`, `DailyGoalsScreen.kt`, `BackupScreen.kt`, `AboutScreen.kt` | `fork/settings/` |
+| `ui/onboarding/`, `ui/TileDialogActivity.kt`, `ui/components/*Dialog.kt` | `fork/onboarding/`, `fork/settings/` |
+| `ui/Widget*Provider.kt`, `ui/widgetconfig/`, `res/layout/widget_*` | `fork/widget/` |
+| `ui/theme/` | `fork/theme/` |
+| New settings keys in `util/AppPreferences.kt` | the fork settings screen |

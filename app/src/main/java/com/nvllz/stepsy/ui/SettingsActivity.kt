@@ -43,7 +43,7 @@ class SettingsActivity : AppCompatActivity() {
                 "dark" -> Configuration.UI_MODE_NIGHT_YES
                 else -> if (systemDark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
             }
-            StepsyTheme(uiModeOverride = uiModeOverride) {
+            com.nvllz.stepsy.fork.theme.ForkTheme(uiModeOverride = uiModeOverride) { // fork: Material 3 Expressive theme
                 val toast = rememberToastState()
                 Box(Modifier.fillMaxSize()) {
                     CompositionLocalProvider(LocalToast provides toast) {

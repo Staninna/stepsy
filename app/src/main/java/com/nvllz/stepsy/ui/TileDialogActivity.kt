@@ -33,7 +33,7 @@ class TileDialogActivity : AppCompatActivity() {
         Util.applyTheme(AppPreferences.theme)
         super.onCreate(savedInstanceState)
         setContent {
-            StepsyTheme(drawBackground = false) {
+            com.nvllz.stepsy.fork.theme.ForkTheme(drawBackground = false) { // fork: Material 3 Expressive theme
                 PauseDialogHost(
                     onDismiss = { finish() },
                     onPauseForMinutes = { pauseForDuration(it) },
