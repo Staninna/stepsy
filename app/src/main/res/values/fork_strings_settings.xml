@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_settings_save">Save</string>
+    <string name="fork_settings_daily_goal">Daily goal</string>
+    <string name="fork_settings_about">About Stepsy</string>
+    <string name="fork_settings_step_length_hint">Leave it empty to estimate it from your height.</string>
+    <string name="fork_backup_auto">Auto backup</string>
+    <string name="fork_backup_off">Off</string>
+    <string name="fork_backup_off_hint">Pick a folder and how often, and Stepsy saves a copy there on its own.</string>
+    <string name="fork_backup_next">Next backup %1$s at %2$s</string>
+    <string name="fork_backup_working">Working…</string>
+    <string name="fork_backup_replace">Replace</string>
+    <string name="fork_goals_today">%1$s today</string>
+    <string name="fork_goals_none_hint">Pick a preset or set your own number.</string>
+    <string name="fork_about_tagline">A step counter that works offline</string>
+    <string name="fork_about_fork_title">A fork of Stepsy</string>
+    <string name="fork_about_fork_body">This version of Stepsy has a new Material 3 Expressive look. Step counting, storage and backups come from the original app by nvllz, and a backup from either app restores in the other.</string>
+    <string name="fork_about_fork_link">Original on GitHub</string>
+    <string name="fork_about_original">Original app</string>
+    <string name="fork_pause_until">Until %1$s</string>
+    <string name="fork_onboarding_steps_label">Physical activity</string>
+</resources>
