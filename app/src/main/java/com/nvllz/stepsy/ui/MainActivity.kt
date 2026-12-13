@@ -206,7 +206,7 @@ internal class MainActivity : AppCompatActivity() {
             mutableStateOf(if (onboarding) null else AnnouncementManager.pendingKind(ctx))
         }
         pendingAnnouncement?.let { kind ->
-            AnnouncementSheet(kind = kind, onDismiss = {
+            com.nvllz.stepsy.fork.settings.ForkAnnouncementSheet(kind = kind, onDismiss = { // fork: Expressive announcement sheet
                 AnnouncementManager.markHandled(kind)
                 pendingAnnouncement = null
             })
