@@ -10,8 +10,9 @@ import java.util.Calendar
 
 /**
  * Which logical day it is. With the sleep-based day on, the open day comes from [DayStore] and
- * [DayRule] walks the wall log forward from it, so the label changes the moment a waking hour
- * reaches enough steps, or at the fallback hour. Off, or before the first history rewrite has
+ * [DayRule] walks the wall log and the screen log forward from it, so the label changes the
+ * moment a waking hour reaches enough steps, a screen session lasts long enough to count as
+ * waking, or at the fallback hour. Off, or before the first history rewrite has
  * stored an open day, every function returns null and upstream's fixed rule answers.
  *
  * The sleep-based day needs the hourly breakdown; with it off the fixed rule applies.
@@ -73,8 +74,12 @@ internal object DayClock {
     /** Days from the stored open day through the one running at [nowMs], by the sleep rule. */
     fun walkFromOpen(context: Context, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): List<DayBounds>? {
         val start = openDay() ?: return null
+        return walk(context, start, nowMs, zone, ScreenLog.timeline(context, start.startMs))
+    }
+
+    private fun walk(context: Context, start: DayBounds, nowMs: Long, zone: ZoneId, screen: ScreenTimeline): List<DayBounds> {
         val steps = WallLog.stepsFrom(context, start.startMs)
-        return DayRule.walk(start.label, start.startMs, nowMs, zone) { steps[it] ?: 0 }
+        return DayRule.walk(start.label, start.startMs, nowMs, zone, screen, start.startBy) { steps[it] ?: 0 }
     }
 
     /** The day running at [nowMs]: by the sleep rule when active, else the stored day holding it. */
@@ -93,12 +98,22 @@ internal object DayClock {
         }.onFailure { Log.w(TAG, "Falling back to the fixed day", it) }.getOrNull()
     }
 
-    /** Hook in Util.nextLabelChangeMs: the fallback hour of the running day; waking rolls over on steps. */
+    /**
+     * Hook in Util.nextLabelChangeMs: when the label changes with no new steps. That is the
+     * fallback hour of the running day, or earlier when the screen session running now starts the
+     * next day once it lasts long enough. Waking by steps rolls over on the step itself.
+     */
     fun nextChangeMs(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long? {
         if (!active()) return null
         val context = app ?: return null
-        val current = runCatching { walkFromOpen(context, nowMs, zone)?.last() }.getOrNull() ?: return null
-        return maxOf(DayRule.fallbackMs(current.label, zone), nowMs)
+        return runCatching {
+            val start = openDay() ?: return null
+            val screen = ScreenLog.timeline(context, start.startMs)
+            val current = walk(context, start, nowMs, zone, screen).last()
+            val fallback = maxOf(DayRule.fallbackMs(current.label, zone), nowMs)
+            val pending = screen.pendingRealAt(nowMs)?.takeIf { it < fallback }
+            if (pending != null && walk(context, start, pending, zone, screen).last().label != current.label) pending else fallback
+        }.getOrNull()
     }
 
     /** Hook in Util.calendar: midnight of the running day's date, like upstream builds it. */

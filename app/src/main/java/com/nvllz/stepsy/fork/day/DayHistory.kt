@@ -24,6 +24,8 @@ import java.util.Locale
  * Keeps upstream's history (totals and hourly slots per date) split by the day rule in force:
  * a one-time re-split on first start, a full re-split when the setting changes or a backup is
  * imported, and a two-day re-split at every live rollover so the waking hour moves to the new day.
+ * Re-splits use the screen log for the nights it covers; it starts empty, so an upgrade has
+ * nothing to re-split for.
  */
 internal object DayHistory {
     private const val TAG = "ForkDayHistory"
@@ -150,6 +152,7 @@ internal object DayHistory {
                 }
                 DayClock.forgetOpenDay()
             }
+            ScreenLog.prune(context, now)
             MidnightResetReceiver.scheduleNextMidnightAlarm(context)
         }.onFailure { Log.w(TAG, "Rollover bookkeeping failed", it) }
     }
@@ -212,7 +215,11 @@ internal object DayHistory {
         val hours = store.hours()
         val dayStart = AppPreferences.dayStartHour
         val days = if (DayClock.active()) {
-            DayRewrite.dynamicDays(hours, nowMs, zone, emptyStart = DayRule.at(DayRule.dateOf(nowMs, zone), 0, zone))
+            DayRewrite.dynamicDays(
+                hours, nowMs, zone,
+                emptyStart = DayRule.at(DayRule.dateOf(nowMs, zone), 0, zone),
+                screen = ScreenLog.timelineAll(context),
+            )
         } else {
             val first = hours.filterValues { it > 0 }.keys.minOrNull() ?: nowMs
             DayRule.fixedDays(dayStart, minOf(first, nowMs), nowMs, zone)

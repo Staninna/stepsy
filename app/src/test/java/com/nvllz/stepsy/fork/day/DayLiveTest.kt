@@ -77,7 +77,7 @@ class DayLiveTest {
         assertEquals(110, env.db.loadSlots("2026-12-06")[13])
         val store = DayStore.get(env.ctx)
         assertEquals(DayBounds(sat, at(sat, 7), at(sun, 13)), store.day(sat))
-        assertEquals(DayBounds(sun, at(sun, 13), null), store.openDay())
+        assertEquals(DayBounds(sun, at(sun, 13), null, DaySignal.STEPS), store.openDay())
 
         assertEquals("2026-12-06", label(at(sun, 13, 12)))
         assertEquals(at(mon, 16), DayClock.nextChangeMs(at(sun, 14), zone))

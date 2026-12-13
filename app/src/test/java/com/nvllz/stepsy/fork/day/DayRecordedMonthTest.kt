@@ -45,10 +45,11 @@ class DayRecordedMonthTest {
         val store = DayStore.get(env.ctx)
         val sat = LocalDate.of(2026, 12, 5)
         // Out until 04:00, up again at 14:00 Sunday.
-        assertEquals(DayBounds(sat, at(sat, 12), at(sat.plusDays(1), 14)), store.day(sat))
+        assertEquals(DayBounds(sat, at(sat, 12), at(sat.plusDays(1), 14), DaySignal.STEPS), store.day(sat))
         // Asleep after 02:00 Friday, but no hour reached 100 steps before 16:00: the fallback.
         val thu = LocalDate.of(2026, 12, 10)
-        assertEquals(DayBounds(thu, at(thu, 10), at(thu.plusDays(1), 16)), store.day(thu))
+        assertEquals(DayBounds(thu, at(thu, 10), at(thu.plusDays(1), 16), DaySignal.STEPS), store.day(thu))
+        assertEquals(DaySignal.CUTOFF, store.day(thu.plusDays(1))?.startBy)
     }
 
     private fun at(date: LocalDate, hour: Int) = DayRule.at(date, hour, zone)

@@ -46,12 +46,12 @@ object DayRewrite {
     }
 
     /**
-     * Sleep-based days over the whole wall log, from its first hour with steps through [nowMs].
-     * Without any logged hour, one open day from [emptyStart].
+     * Sleep-based days over the whole wall log, from its first hour with steps through [nowMs],
+     * with [screen] use for the nights it covers. Without any logged hour, one open day from [emptyStart].
      */
-    fun dynamicDays(hours: Map<Long, Int>, nowMs: Long, zone: ZoneId, emptyStart: Long): List<DayBounds> {
+    fun dynamicDays(hours: Map<Long, Int>, nowMs: Long, zone: ZoneId, emptyStart: Long, screen: ScreenTimeline? = null): List<DayBounds> {
         val first = hours.filterValues { it > 0 }.keys.minOrNull()?.let { DayRule.hourStart(it, zone) } ?: emptyStart
-        return DayRule.walk(DayRule.dateOf(first, zone), first, maxOf(nowMs, first), zone) { hours[it] ?: 0 }
+        return DayRule.walk(DayRule.dateOf(first, zone), first, maxOf(nowMs, first), zone, screen) { hours[it] ?: 0 }
     }
 
     /** Wall hours summed per day of [days], folded onto 24 slots by hour of day. Hours outside every day are left out. */

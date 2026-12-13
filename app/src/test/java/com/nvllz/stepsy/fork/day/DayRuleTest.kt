@@ -31,7 +31,7 @@ class DayRuleTest {
     }
 
     private fun next(series: Series, label: LocalDate, startHour: Int, now: Long = DayRule.at(tue, 12, zone)) =
-        DayRule.nextStart(label, DayRule.at(label, startHour, zone), now, zone, series.steps)
+        DayRule.nextStart(label, DayRule.at(label, startHour, zone), now, zone, series.steps)?.ms
 
     @Test fun nightOutBelongsToTheEveningBefore() {
         // Wake 07:00 Sat, out 22:00-06:00, asleep 06:00-13:00, up at 13:00 Sun.
@@ -70,12 +70,12 @@ class DayRuleTest {
     @Test fun napAfterAnAllNighterDoesNotEndTheNextDay() {
         // Up all Saturday night, nap 15:00-18:00 Sunday, evening, asleep 23:00, up 07:00 Monday.
         val s = Series(zone).active(sat, 7, 39).active(sun, 18, 23).active(mon, 7, 20)
-        val days = DayRule.walk(sat, DayRule.at(sat, 7, zone), DayRule.at(mon, 12, zone), zone, s.steps)
+        val days = DayRule.walk(sat, DayRule.at(sat, 7, zone), DayRule.at(mon, 12, zone), zone, steps = s.steps)
         assertEquals(
             listOf(
                 DayBounds(sat, DayRule.at(sat, 7, zone), DayRule.at(sun, 16, zone)),
-                DayBounds(sun, DayRule.at(sun, 16, zone), DayRule.at(mon, 7, zone)),
-                DayBounds(mon, DayRule.at(mon, 7, zone), null),
+                DayBounds(sun, DayRule.at(sun, 16, zone), DayRule.at(mon, 7, zone), DaySignal.CUTOFF),
+                DayBounds(mon, DayRule.at(mon, 7, zone), null, DaySignal.STEPS),
             ),
             days,
         )
@@ -83,14 +83,14 @@ class DayRuleTest {
 
     @Test fun phoneDeadForTwoDaysNeverKeepsADayOpenPastTheFallback() {
         val s = Series(zone).active(sat, 7, 22).active(tue, 9, 18)
-        val days = DayRule.walk(sat, DayRule.at(sat, 7, zone), DayRule.at(tue, 10, zone), zone, s.steps)
+        val days = DayRule.walk(sat, DayRule.at(sat, 7, zone), DayRule.at(tue, 10, zone), zone, steps = s.steps)
         assertEquals(listOf(sat, sun, mon, tue), days.map { it.label })
         assertEquals(DayRule.at(sun, 16, zone), days[0].endMs)
         assertEquals(DayRule.at(mon, 16, zone), days[1].endMs)
         assertEquals(DayRule.at(tue, 9, zone), days[2].endMs)
         assertNull(days[3].endMs)
         // Still dead on Monday morning: Sunday is open, Saturday closed at 16:00.
-        val monday = DayRule.walk(sat, DayRule.at(sat, 7, zone), DayRule.at(mon, 9, zone), zone, s.steps)
+        val monday = DayRule.walk(sat, DayRule.at(sat, 7, zone), DayRule.at(mon, 9, zone), zone, steps = s.steps)
         assertEquals(listOf(sat, sun), monday.map { it.label })
     }
 
@@ -111,7 +111,7 @@ class DayRuleTest {
         val sun2 = sat2.plusDays(1)
         val s = Series(zone).active(sat2, 7, 26).active(sun2, 5, 20)
         val start = DayRule.at(sat2, 7, zone)
-        val wake = DayRule.nextStart(sat2, start, DayRule.at(sun2, 12, zone), zone, s.steps)
+        val wake = DayRule.nextStart(sat2, start, DayRule.at(sun2, 12, zone), zone, s.steps)?.ms
         assertEquals(DayRule.at(sun2, 5, zone), wake)
         // 22 wall-clock hours from 07:00 to 05:00 the next morning, 23 real ones.
         assertEquals(23L * 3_600_000L, wake!! - start)

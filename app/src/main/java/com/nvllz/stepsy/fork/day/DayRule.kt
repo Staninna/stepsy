@@ -42,6 +42,20 @@ data class DayStart(val ms: Long, val by: DaySignal)
  *   provided that hour is at or after [WAKE_FROM_HOUR] the next morning. A quiet evening before
  *   going out never ends the day that way.
  * - With no such hour by [FALLBACK_HOUR] the next day, the day rolls over at [FALLBACK_HOUR].
+ *
+ * Where the screen was being recorded the whole night ([ScreenTimeline.covered]), screen use
+ * sharpens this:
+ * - A sleep is [MIN_SLEEP_HOURS] or more with the screen off and every hour quiet, from
+ *   [SLEEP_FROM_HOUR] on. A night out with the phone in a pocket has busy hours, so never counts.
+ * - A screen session shorter than [BRIEF_SESSION_MINUTES] is a brief check (the time, a
+ *   notification) and doesn't interrupt a sleep. Screen-on bursts less than
+ *   [SESSION_JOIN_SECONDS] apart are one session, so reading in short bursts still counts.
+ * - The next day starts at the hour of whichever comes first after a sleep, at or after
+ *   [WAKE_FROM_HOUR]: the first real session or the first busy hour. A busy hour before
+ *   [WAKE_FROM_HOUR] cancels the sleep as before; a real session then only ends that stretch of
+ *   sleep, so a sleepless half hour at 03:00 doesn't push the new day to the fallback.
+ * - [FALLBACK_HOUR] stays the hard limit.
+ * Without that coverage (older history, service killed during the night) the step rule above applies.
  */
 object DayRule {
     const val QUIET_STEPS = 100
@@ -55,6 +69,7 @@ object DayRule {
     private const val HOUR_MS = 3_600_000L
     internal const val BRIEF_SESSION_MS = BRIEF_SESSION_MINUTES * 60_000L
     internal const val SESSION_JOIN_MS = SESSION_JOIN_SECONDS * 1_000L
+    private const val MIN_SLEEP_MS = MIN_SLEEP_HOURS * HOUR_MS
 
     /** Hard stop for [walk], so a broken clock can't spin forever (about 30 years of days). */
     private const val MAX_DAYS = 11_000
@@ -76,9 +91,24 @@ object DayRule {
      * Start of the day after the one labelled [label] that began at [startMs], or null when that
      * day is still running at [nowMs]. [steps] gives the steps in the wall-clock hour starting at
      * the given millisecond; the running hour counts as waking as soon as it holds enough steps.
+     * [screen] adds screen use for nights it covers.
      */
-    fun nextStart(label: LocalDate, startMs: Long, nowMs: Long, zone: ZoneId, steps: (Long) -> Int): Long? {
+    fun nextStart(
+        label: LocalDate,
+        startMs: Long,
+        nowMs: Long,
+        zone: ZoneId,
+        steps: (Long) -> Int,
+        screen: ScreenTimeline? = null,
+    ): DayStart? {
         if (nowMs < startMs) return null
+        if (screen != null && screen.spans.isNotEmpty()) {
+            screenStart(label, startMs, nowMs, zone, steps, screen)?.let { return it.start }
+        }
+        return stepStart(label, startMs, nowMs, zone, steps)
+    }
+
+    private fun stepStart(label: LocalDate, startMs: Long, nowMs: Long, zone: ZoneId, steps: (Long) -> Int): DayStart? {
         val sleepFrom = at(label, SLEEP_FROM_HOUR, zone)
         val wakeFrom = at(label.plusDays(1), WAKE_FROM_HOUR, zone)
         val fallback = fallbackMs(label, zone)
@@ -86,31 +116,95 @@ object DayRule {
         var hour = hourStart(startMs, zone)
         while (hour <= nowMs && hour < fallback) {
             if (steps(hour) >= QUIET_STEPS) {
-                if (hour > startMs && hour >= wakeFrom && quiet >= MIN_SLEEP_HOURS) return hour
+                if (hour > startMs && hour >= wakeFrom && quiet >= MIN_SLEEP_HOURS) return DayStart(hour, DaySignal.STEPS)
                 quiet = 0
             } else if (hour >= sleepFrom) {
                 quiet++
             }
             hour += HOUR_MS
         }
-        return if (nowMs >= fallback) fallback else null
+        return if (nowMs >= fallback) DayStart(fallback, DaySignal.CUTOFF) else null
+    }
+
+    /** The screen rule's answer; [start] is null while the day runs on. */
+    private class Screened(val start: DayStart?)
+
+    /** Something that shows you were up: a busy hour or a real screen session, [startMs] to [endMs]. */
+    private class Awake(val startMs: Long, val endMs: Long, val busy: Boolean)
+
+    /** The rule with screen use, or null when the screen wasn't recorded through the part that decides. */
+    private fun screenStart(
+        label: LocalDate,
+        startMs: Long,
+        nowMs: Long,
+        zone: ZoneId,
+        steps: (Long) -> Int,
+        screen: ScreenTimeline,
+    ): Screened? {
+        val wakeFrom = at(label.plusDays(1), WAKE_FROM_HOUR, zone)
+        val fallback = fallbackMs(label, zone)
+        val from = maxOf(hourStart(startMs, zone), at(label, SLEEP_FROM_HOUR, zone))
+        val limit = minOf(nowMs, fallback)
+        if (limit <= from) return Screened(null)
+
+        val awake = ArrayList<Awake>()
+        var hour = from
+        while (hour <= limit && hour < fallback) {
+            if (steps(hour) >= QUIET_STEPS) awake.add(Awake(hour, hour + HOUR_MS, busy = true))
+            hour += HOUR_MS
+        }
+        for (s in screen.sessions) {
+            if (s.startMs > limit || s.startMs >= fallback) continue
+            val end = minOf(s.endMs ?: nowMs, nowMs)
+            if (end - s.startMs < BRIEF_SESSION_MS || end <= from) continue
+            awake.add(Awake(maxOf(s.startMs, from), end, busy = false))
+        }
+        awake.sortWith(compareBy<Awake>({ it.startMs }, { !it.busy }))
+
+        var slept = false
+        var restFrom = from
+        for (a in awake) {
+            if (a.startMs - restFrom >= MIN_SLEEP_MS) slept = true
+            val wake = hourStart(a.startMs, zone)
+            if (slept && wake >= wakeFrom && wake > startMs) {
+                if (!screen.covered(from, a.startMs)) return null
+                val by = if (steps(wake) >= QUIET_STEPS) DaySignal.STEPS else DaySignal.SCREEN
+                return Screened(DayStart(wake, by))
+            }
+            if (a.busy) slept = false
+            restFrom = maxOf(restFrom, a.endMs)
+        }
+        if (nowMs >= fallback) {
+            return if (screen.covered(from, fallback)) Screened(DayStart(fallback, DaySignal.CUTOFF)) else null
+        }
+        return if (screen.covered(from, nowMs)) Screened(null) else null
     }
 
     /**
-     * Every day from the one labelled [label] that began at [startMs] through the one running at
-     * [nowMs], in order. The last one is open (no end).
+     * Every day from the one labelled [label] that began at [startMs] (decided by [startBy])
+     * through the one running at [nowMs], in order. The last one is open (no end).
      */
-    fun walk(label: LocalDate, startMs: Long, nowMs: Long, zone: ZoneId, steps: (Long) -> Int): List<DayBounds> {
+    fun walk(
+        label: LocalDate,
+        startMs: Long,
+        nowMs: Long,
+        zone: ZoneId,
+        screen: ScreenTimeline? = null,
+        startBy: DaySignal? = null,
+        steps: (Long) -> Int,
+    ): List<DayBounds> {
         val days = ArrayList<DayBounds>()
         var currentLabel = label
         var currentStart = startMs
+        var currentBy = startBy
         while (days.size < MAX_DAYS) {
-            val next = nextStart(currentLabel, currentStart, nowMs, zone, steps) ?: break
-            days.add(DayBounds(currentLabel, currentStart, next))
-            currentLabel = dateOf(next, zone)
-            currentStart = next
+            val next = nextStart(currentLabel, currentStart, nowMs, zone, steps, screen) ?: break
+            days.add(DayBounds(currentLabel, currentStart, next.ms, currentBy))
+            currentLabel = dateOf(next.ms, zone)
+            currentStart = next.ms
+            currentBy = next.by
         }
-        days.add(DayBounds(currentLabel, currentStart, null))
+        days.add(DayBounds(currentLabel, currentStart, null, currentBy))
         return days
     }
 
