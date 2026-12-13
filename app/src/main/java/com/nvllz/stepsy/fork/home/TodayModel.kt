@@ -7,7 +7,7 @@ import java.time.LocalDate
 /** Hourly steps of one day in display order: slot 0 is the first hour of the logical day. */
 data class HourlyData(
     val slots: IntArray,
-    /** Wall-clock hour of slot 0, the day start hour. */
+    /** Wall-clock hour of slot 0, the hour the day started. A day can have more than 24 slots. */
     val firstHour: Int,
     /** The running hour when the day is today. */
     val currentSlot: Int? = null,
@@ -24,6 +24,8 @@ data class TodayState(
     val day: LocalDate,
     /** The viewed day in the user's date format. */
     val dateLabel: String,
+    /** When the viewed day ran ("Since 07:00", "07:00 – 06:00"), with the sleep-based day on. */
+    val span: String? = null,
     val steps: Int,
     val goal: Int,
     val distance: String,

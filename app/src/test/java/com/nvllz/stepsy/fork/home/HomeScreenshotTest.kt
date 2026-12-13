@@ -91,6 +91,7 @@ class HomeScreenshotTest {
             onTab = {},
             title = if (state.isToday) "Today" else "Wednesday",
             subtitle = state.dateLabel,
+            subtitleNote = state.span,
             actions = {
                 IconButton(onClick = {}) { Icon(painterResource(R.drawable.ic_fork_home_calendar), null) }
                 IconButton(onClick = {}) { Icon(painterResource(R.drawable.ic_fork_home_settings), null) }
@@ -119,6 +120,23 @@ class HomeScreenshotTest {
     private fun reached() = state(steps = 9_812, streak = 5, activeHours = 7, distance = "6.43 km", calories = "412 kcal",
         hourly = HourlyData(typicalSlots.copyOf().also { it[15] = 2_100; it[16] = 112 }, 0, 16),
         usual = TodayStats.Usual(9_812, 6_900, 8))
+
+    // The sleep-based day: today began at 07:00; a past day ran from 07:00 to 13:00 the next afternoon.
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun spanLight() = shot("today-span", false) { Home(sinceSeven()) }
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun spanDark() = shot("today-span", true) { Home(sinceSeven()) }
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun nightOutLight() = shot("today-night-out", false) { Home(nightOut()) }
+
+    private fun sinceSeven() = state(
+        hourly = HourlyData(IntArray(24) { typicalSlots[(it + 7) % 24] }, firstHour = 7, currentSlot = 7),
+    ).copy(span = "Since 07:00")
+
+    private fun nightOut() = state(
+        day = LocalDate.of(2026, 12, 9), steps = 21_340, usual = null, trend = null,
+        hourly = HourlyData(IntArray(30) { h -> if (h < 15) 650 else if (h < 23) 1_100 else 0 }, firstHour = 7),
+    ).copy(span = "07:00 – 13:00")
 
     @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     @Test fun emptyLight() = shot("today-empty", false) { Home(empty()) }

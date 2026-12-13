@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -174,6 +175,7 @@ fun ForkHome(
             else -> stringResource(tab.label)
         },
         subtitle = if (tab == HomeTab.TODAY) state.dateLabel else null,
+        subtitleNote = if (tab == HomeTab.TODAY) state.span else null,
         actions = {
             if (tab == HomeTab.TODAY) {
                 AnimatedVisibility(day != today) {
@@ -250,6 +252,7 @@ internal fun HomeScaffold(
     title: String,
     subtitle: String?,
     actions: @Composable RowScope.() -> Unit,
+    subtitleNote: String? = null,
     modifier: Modifier = Modifier,
     content: @Composable (tab: HomeTab, padding: PaddingValues) -> Unit,
 ) {
@@ -263,7 +266,21 @@ internal fun HomeScaffold(
         topBar = {
             MediumFlexibleTopAppBar(
                 title = { Text(title, maxLines = 1) },
-                subtitle = subtitle?.let { { Text(it, maxLines = 1) } },
+                subtitle = subtitle?.let {
+                    {
+                        Column {
+                            Text(it, maxLines = 1)
+                            if (subtitleNote != null) {
+                                Text(
+                                    subtitleNote,
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                },
                 actions = actions,
                 scrollBehavior = behavior,
             )

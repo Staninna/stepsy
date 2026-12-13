@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_day_since">Since %1$s</string>
+    <string name="fork_day_span">%1$s – %2$s</string>
+</resources>
