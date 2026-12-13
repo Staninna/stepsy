@@ -128,10 +128,19 @@ class HomeScreenshotTest {
     @Test fun spanDark() = shot("today-span", true) { Home(sinceSeven()) }
     @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
     @Test fun nightOutLight() = shot("today-night-out", false) { Home(nightOut()) }
+    // Today began at 09:00 because the phone was unlocked then; the hint says so.
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun spanByScreenLight() = shot("today-span-screen", false) { Home(sinceNine()) }
+    @Config(qualifiers = "w411dp-h2000dp-xxhdpi")
+    @Test fun spanByScreenDark() = shot("today-span-screen", true) { Home(sinceNine()) }
 
     private fun sinceSeven() = state(
         hourly = HourlyData(IntArray(24) { typicalSlots[(it + 7) % 24] }, firstHour = 7, currentSlot = 7),
     ).copy(span = "Since 07:00")
+
+    private fun sinceNine() = state(
+        hourly = HourlyData(IntArray(24) { typicalSlots[(it + 9) % 24] }, firstHour = 9, currentSlot = 5),
+    ).copy(span = "Since 09:00 · first phone use")
 
     private fun nightOut() = state(
         day = LocalDate.of(2026, 12, 9), steps = 21_340, usual = null, trend = null,

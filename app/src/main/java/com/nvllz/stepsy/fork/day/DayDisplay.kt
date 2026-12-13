@@ -43,13 +43,24 @@ internal object DayDisplay {
         return DayHours(bounds, slots, DayRule.hourOfDay(start, zone), current)
     }
 
-    /** "Since 07:00" for the open day, "07:00 – 06:00" for a past one; null while the fixed rule applies. */
+    /**
+     * "Since 07:00" for the open day, "07:00 – 06:00" for a past one, followed by what started the
+     * day when the sleep rule decided it ("Since 09:00 · first phone use"); null while the fixed
+     * rule applies.
+     */
     fun span(context: Context, hours: DayHours?): String? {
         if (hours == null || !DayClock.active()) return null
         val zone = ZoneId.systemDefault()
         val start = Util.timeLabel(context, DayRewrite.minuteOfDay(hours.bounds.startMs, zone))
         val end = hours.bounds.endMs
-        return if (hours.currentSlot != null || end == null) context.getString(R.string.fork_day_since, start)
+        val span = if (hours.currentSlot != null || end == null) context.getString(R.string.fork_day_since, start)
         else context.getString(R.string.fork_day_span, start, Util.timeLabel(context, DayRewrite.minuteOfDay(end, zone)))
+        val by = when (hours.bounds.startBy) {
+            DaySignal.SCREEN -> R.string.fork_day_by_screen
+            DaySignal.STEPS -> R.string.fork_day_by_steps
+            DaySignal.CUTOFF -> R.string.fork_day_by_cutoff
+            null -> return span
+        }
+        return context.getString(R.string.fork_day_span_by, span, context.getString(by))
     }
 }

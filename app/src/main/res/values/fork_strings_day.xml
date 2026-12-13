@@ -1,10 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="fork_day_dynamic_title">Day ends when you sleep</string>
-    <string name="fork_day_dynamic_summary">A new day starts when you get up, so a late night counts toward the evening it began.</string>
+    <string name="fork_day_dynamic_summary">A new day starts when you get up, judged by your steps and when you use your phone, so a late night counts toward the evening it began.</string>
     <string name="fork_day_dynamic_needs_hourly">Needs the hourly breakdown.</string>
     <string name="fork_day_resplit_done">Step history re-split</string>
     <string name="fork_day_resplit_failed">Couldn\'t re-split step history</string>
     <string name="fork_day_since">Since %1$s</string>
     <string name="fork_day_span">%1$s – %2$s</string>
+    <!-- When the day ran, then what started it: "Since 09:00 · first phone use" -->
+    <string name="fork_day_span_by">%1$s · %2$s</string>
+    <string name="fork_day_by_screen">first phone use</string>
+    <string name="fork_day_by_steps">first steps</string>
+    <string name="fork_day_by_cutoff">no sleep found</string>
 </resources>
