@@ -23,3 +23,5 @@
 
 -keepattributes Signature
 -keepattributes *Annotation*
+# fork: R8 under AGP 9 drops the no-arg constructor that WorkManager reflects on (Room 2.6 keeps the class only)
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

@@ -28,7 +28,9 @@ branch, sync, signing or release work.
 - **Test on the emulator, never on a physical phone.** `~/code/android-apps/emu.sh` manages the
   shared one.
 - **Verify before committing:** unit tests and the debug build. Before pushing, also
-  `:app:assembleFossRelease`: R8 problems only show up there.
+  `:app:assembleFossRelease`, then install that minified APK on the shared emulator and open
+  every tab: R8 problems only show up there. v2.0.0-fork.2 crashed at launch from one (WorkManager's
+  database constructor stripped) while every test passed.
 - **Signing keys are hands-off.** Only the droid scripts touch them.
 - **Backups:** Seedvault backup-ready through `res/xml/fork_data_extraction_rules.xml`; everything
   goes in. Check it again when a change adds or moves stored data.
