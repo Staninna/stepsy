@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Trends tab -->
+    <string name="fork_trends_title">Trends</string>
+    <string name="fork_trends_total">Total</string>
+    <string name="fork_trends_per_day">Per day</string>
+    <string name="fork_trends_distance">Distance</string>
+    <string name="fork_trends_energy">Energy</string>
+    <string name="fork_trends_pick_range">Choose a custom range</string>
+    <string name="fork_trends_calendar">Calendar</string>
+    <string name="fork_trends_less">Less</string>
+    <string name="fork_trends_more">More</string>
+    <string name="fork_trends_goal_shape">Goal reached</string>
+    <string name="fork_trends_insights">Highlights</string>
+    <string name="fork_trends_stats">Stats</string>
+    <string name="fork_trends_goal_days_summary">%1$d of %2$d days</string>
+    <string name="fork_trends_best_weekday">By weekday</string>
+    <string name="fork_trends_best_weekday_summary">%1$s is your strongest day</string>
+    <string name="fork_trends_hours">Hours</string>
+    <string name="fork_trends_peak_hour">Most active hour</string>
+    <string name="fork_trends_active_hours">Active hours a day</string>
+    <string name="fork_trends_active_hours_summary">Hours with %1$s or more steps</string>
+    <string name="fork_trends_goal">Goal %1$s</string>
+    <string name="fork_trends_tap_bar">Tap a bar for its numbers</string>
+    <string name="fork_trends_bar_day">%1$s · %2$s</string>
+    <string name="fork_trends_bar_range">%1$s · %2$s a day</string>
+    <string name="fork_trends_kcal">%1$s kcal</string>
+    <string name="fork_trends_range_too_long">Ranges can span up to %1$d days</string>
+
+    <!-- Records tab -->
+    <string name="fork_records_since">All time, since %1$s</string>
+    <string name="fork_records_bests">Personal bests</string>
+    <string name="fork_records_best_month">Best month</string>
+    <string name="fork_records_best_year">Best year</string>
+    <string name="fork_records_best_hour">Best hour</string>
+    <string name="fork_records_hour_on">%1$s on %2$s</string>
+    <string name="fork_records_streaks">Goal streaks</string>
+    <string name="fork_records_streak_current">Current</string>
+    <string name="fork_records_streak_longest">Longest</string>
+    <string name="fork_records_streak_none">Reach %1$s steps today to start one</string>
+    <string name="fork_records_streak_since">Since %1$s</string>
+    <string name="fork_records_top_days">Top 5 days</string>
+    <string name="fork_records_lifetime">Lifetime</string>
+    <string name="fork_records_total_steps">Total steps</string>
+    <string name="fork_records_days_tracked">Days tracked</string>
+    <string name="fork_records_avg">Average per day</string>
+    <string name="fork_records_goal_rate">Goal hit rate</string>
+    <string name="fork_records_goal_rate_summary">%1$d of %2$d days at %3$s+ steps</string>
+    <string name="fork_records_compare">Put another way</string>
+    <string name="fork_records_marathons">%1$s marathons</string>
+    <string name="fork_records_marathons_summary">At 42.195 km each</string>
+    <string name="fork_records_earth_share">%1$s of the way around the Earth</string>
+    <string name="fork_records_earth_laps">%1$s times around the Earth</string>
+    <string name="fork_records_earth_summary">The equator is 40,075 km long</string>
+    <string name="fork_records_empty">No steps yet. Your records show up here after your first day of walking.</string>
+</resources>
