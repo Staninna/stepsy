@@ -39,6 +39,7 @@ object Util {
             prefs[AppPreferences.PreferenceKeys.DAY_START_PREV_HOUR] ?: 0,
             prefs[AppPreferences.PreferenceKeys.DAY_START_SWITCH_MS] ?: 0L,
         )
+        com.nvllz.stepsy.fork.day.DayClock.refresh() // fork: sleep-based day follows the hourly breakdown setting
     }
 
     internal fun shiftOf(hour: Int): Int = if (hour >= 12) hour - 24 else hour
@@ -53,6 +54,7 @@ object Util {
     }
 
     internal fun label(ms: Long): String {
+        com.nvllz.stepsy.fork.day.DayClock.label(ms)?.let { return it } // fork: day ends when you sleep
         val rule = dayStartRule
         return (if (ms >= rule.switchMs) labelWith(rule.hour, ms) else labelWith(rule.prevHour, ms))
     }
@@ -79,6 +81,7 @@ object Util {
     }
 
     internal fun nextLabelChangeMs(nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+        com.nvllz.stepsy.fork.day.DayClock.nextChangeMs(nowMs, zone)?.let { return it } // fork: sleep-based day falls back at 16:00
         val rule = dayStartRule
         val current = if (nowMs >= rule.switchMs) labelWith(rule.hour, nowMs, zone)
         else labelWith(rule.prevHour, nowMs, zone)
@@ -102,6 +105,7 @@ object Util {
 
     internal val calendar: Calendar
         get() {
+            com.nvllz.stepsy.fork.day.DayClock.calendar()?.let { return it } // fork: day ends when you sleep
             val rule = dayStartRule
             val now = System.currentTimeMillis()
             val hour = if (now >= rule.switchMs) rule.hour else rule.prevHour

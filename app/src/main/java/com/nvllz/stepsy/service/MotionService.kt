@@ -88,6 +88,7 @@ internal class MotionService : Service() {
         startService()
 
         handler.post {
+            com.nvllz.stepsy.fork.day.DayHistory.ensureMigrated(this@MotionService) // fork: one-time re-split of history by sleep
             Util.refreshDayStartCache()
             MidnightResetReceiver.scheduleNextMidnightAlarm(this@MotionService)
             checkForExistingTimedPause()
@@ -244,6 +245,7 @@ internal class MotionService : Service() {
             if (!mImportHold) {
                 Database.getInstance(this).addEntry(mCurrentDate, mTodaysSteps)
                 flushSlots()
+                com.nvllz.stepsy.fork.day.DayHistory.onRollover(this, mCurrentDate, todayStr) // fork: store day bounds, move the waking hour over
             }
 
             lastDbWriteTime = currentTime
@@ -737,6 +739,7 @@ internal class MotionService : Service() {
         val eventMs = if (age < 0 || age > MAX_EVENT_AGE_MS) now else now - age
         val slot = slotFor(eventMs)
         mSlots[slot] += delta
+        com.nvllz.stepsy.fork.day.WallLog.add(eventMs, delta) // fork: wall-clock hour log for the sleep-based day
         mSlotDirty = mSlotDirty or (1L shl slot)
     }
 
@@ -760,6 +763,7 @@ internal class MotionService : Service() {
             date > mCurrentDate   -> Database.SLOT_COUNT - 1
             else                  -> 0
         }
+        mSlotWindowSlot = com.nvllz.stepsy.fork.day.WallLog.wallSlot(minute, mSlotWindowSlot) // fork: real wall hour, not clamped, for days past midnight
         return mSlotWindowSlot
     }
 
@@ -771,6 +775,7 @@ internal class MotionService : Service() {
     }
 
     private fun flushSlots() {
+        com.nvllz.stepsy.fork.day.WallLog.flush(this) // fork: save the wall-clock hour log with the slots
         if (mSlotDirty == 0L || mCachedHourly != true) return
         val dirty = mSlotDirty
         runCatching { Database.getInstance(this).saveSlots(mCurrentDate, mSlots, dirty) }
@@ -783,6 +788,7 @@ internal class MotionService : Service() {
             .onFailure { Log.w(TAG, "Failed to load hourly slots", it) }
             .getOrDefault(IntArray(Database.SLOT_COUNT))
         loaded.copyInto(mSlots)
+        com.nvllz.stepsy.fork.day.WallLog.dropPending() // fork: unsaved wall-clock hours go with the unsaved slots
         mSlotDirty = 0L
         invalidateSlotWindow()
     }

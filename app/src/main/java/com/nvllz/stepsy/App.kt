@@ -11,6 +11,7 @@ class App : Application() {
         AppPreferences.init(applicationContext)
         Util.init(applicationContext)
         Util.refreshDayStartCache()
+        com.nvllz.stepsy.fork.day.DayClock.init(this) // fork: day ends when you sleep
         NotificationChannels.ensureAll(this)
     }
 }

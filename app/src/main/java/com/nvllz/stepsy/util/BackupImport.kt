@@ -442,6 +442,7 @@ internal object BackupImport {
         todayStepsFor: (String) -> Int,
         repushService: Boolean,
     ): Result {
+        val todayStepsFor = com.nvllz.stepsy.fork.day.DayHistory.afterImport(ctx, todayStepsFor) // fork: re-split imported history by the day rule
         Util.refreshDayStartCache()
         MidnightResetReceiver.scheduleNextMidnightAlarm(ctx)
 
