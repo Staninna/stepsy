@@ -17,7 +17,7 @@ class DailyGoalsActivity : AppCompatActivity() {
 
         setContent {
             com.nvllz.stepsy.fork.theme.ForkTheme { // fork: Material 3 Expressive theme
-                DailyGoalsScreen(onBack = { onBackPressedDispatcher.onBackPressed() })
+                com.nvllz.stepsy.fork.settings.ForkDailyGoalsScreen(onBack = { onBackPressedDispatcher.onBackPressed() }) // fork: Expressive daily goal screen
             }
         }
     }
