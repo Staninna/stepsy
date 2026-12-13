@@ -8,10 +8,28 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-/** One logical day: [label] is its date, it covers wall-clock time from [startMs] up to [endMs] (null while open). */
-data class DayBounds(val label: LocalDate, val startMs: Long, val endMs: Long?) {
+/**
+ * One logical day: [label] is its date, it covers wall-clock time from [startMs] up to [endMs]
+ * (null while open). [startBy] is what ended the day before, when the sleep rule decided it.
+ */
+data class DayBounds(val label: LocalDate, val startMs: Long, val endMs: Long?, val startBy: DaySignal? = null) {
     operator fun contains(ms: Long) = ms >= startMs && (endMs == null || ms < endMs)
 }
+
+/** What started a day: the first real screen session, the first busy hour, or the fallback hour. */
+enum class DaySignal {
+    SCREEN, STEPS, CUTOFF;
+
+    /** How the days table stores it. */
+    val key: String get() = name.lowercase()
+
+    companion object {
+        fun of(key: String?): DaySignal? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** Where the next day starts and what decided it. */
+data class DayStart(val ms: Long, val by: DaySignal)
 
 /**
  * The sleep-based day: a day runs from waking until the next sleep, worked out from wall-clock
@@ -31,8 +49,12 @@ object DayRule {
     const val SLEEP_FROM_HOUR = 18
     const val WAKE_FROM_HOUR = 4
     const val FALLBACK_HOUR = 16
+    const val BRIEF_SESSION_MINUTES = 5
+    const val SESSION_JOIN_SECONDS = 60
 
     private const val HOUR_MS = 3_600_000L
+    internal const val BRIEF_SESSION_MS = BRIEF_SESSION_MINUTES * 60_000L
+    internal const val SESSION_JOIN_MS = SESSION_JOIN_SECONDS * 1_000L
 
     /** Hard stop for [walk], so a broken clock can't spin forever (about 30 years of days). */
     private const val MAX_DAYS = 11_000

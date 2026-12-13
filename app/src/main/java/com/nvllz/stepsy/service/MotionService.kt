@@ -89,6 +89,7 @@ internal class MotionService : Service() {
 
         handler.post {
             com.nvllz.stepsy.fork.day.DayHistory.ensureMigrated(this@MotionService) // fork: one-time re-split of history by sleep
+            com.nvllz.stepsy.fork.day.ScreenLog.start(this@MotionService, handler) // fork: screen use as a sleep signal
             Util.refreshDayStartCache()
             MidnightResetReceiver.scheduleNextMidnightAlarm(this@MotionService)
             checkForExistingTimedPause()
@@ -813,6 +814,7 @@ internal class MotionService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        com.nvllz.stepsy.fork.day.ScreenLog.stop(this) // fork: screen use as a sleep signal
         stopTimedPauseMonitoring()
         MidnightResetReceiver.cancelMidnightAlarm(this)
         if (::mListener.isInitialized) mSensorManager?.unregisterListener(mListener)

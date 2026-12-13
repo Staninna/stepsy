@@ -9,19 +9,80 @@ import java.time.LocalDate
 
 /**
  * The fork's own database (`fork_day.db`, part of every device backup): steps per wall-clock
- * hour, and where each logical day starts and ends. Upstream's database keys hourly slots by date
- * and hour of day, which can't hold a day longer than 24 hours or one that runs past midnight.
+ * hour, where each logical day starts and ends and what started it, and screen events
+ * ([ScreenTimeline] types). Upstream's database keys hourly slots by date and hour of day, which
+ * can't hold a day longer than 24 hours or one that runs past midnight.
  */
 internal class DayStore private constructor(context: Context) :
     SQLiteOpenHelper(context, NAME, null, VERSION) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE hours (hour_start_ms INTEGER PRIMARY KEY, steps INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE days (date TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER)")
+        db.execSQL("CREATE TABLE days (date TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER, start_by TEXT)")
         db.execSQL("CREATE INDEX days_start ON days(start_ms)")
+        createScreen(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE days ADD COLUMN start_by TEXT")
+            createScreen(db)
+        }
+    }
+
+    private fun createScreen(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE screen (id INTEGER PRIMARY KEY AUTOINCREMENT, ts_ms INTEGER NOT NULL, type INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX screen_ts ON screen(ts_ms)")
+    }
+
+    fun addScreen(ms: Long, type: Int) {
+        writableDatabase.insert("screen", null, ContentValues().apply {
+            put("ts_ms", ms)
+            put("type", type)
+        })
+    }
+
+    /**
+     * Screen events from [fromMs] on, in recording order, led by the recording marker and the
+     * screen state in force at [fromMs], both moved to [fromMs]. Those two say whether the
+     * receiver was registered then and whether the screen was on.
+     */
+    fun screenEvents(fromMs: Long = Long.MIN_VALUE): List<ScreenEvent> {
+        val out = ArrayList<ScreenEvent>()
+        val db = readableDatabase
+        if (fromMs != Long.MIN_VALUE) {
+            val marker = latestBefore(db, fromMs, MARKERS)
+            if (marker == ScreenTimeline.START) {
+                out.add(ScreenEvent(fromMs, marker))
+                latestBefore(db, fromMs, STATES)?.let { out.add(ScreenEvent(fromMs, it)) }
+            }
+        }
+        db.rawQuery("SELECT ts_ms, type FROM screen WHERE ts_ms >= ? ORDER BY ts_ms, id", arrayOf(fromMs.toString()))
+            .use { c -> while (c.moveToNext()) out.add(ScreenEvent(c.getLong(0), c.getInt(1))) }
+        return out
+    }
+
+    /**
+     * Drops screen events before [beforeMs]. The recording marker and screen state in force then
+     * stay, moved to [beforeMs], so a span still running keeps its start without the nights
+     * whose events are gone.
+     */
+    fun pruneScreen(beforeMs: Long) {
+        writableDatabase.transaction {
+            val keep = listOfNotNull(latestIdBefore(this, beforeMs, MARKERS), latestIdBefore(this, beforeMs, STATES))
+            val kept = if (keep.isEmpty()) "" else " AND id NOT IN (${keep.joinToString()})"
+            delete("screen", "ts_ms < ?$kept", arrayOf(beforeMs.toString()))
+            for (id in keep) execSQL("UPDATE screen SET ts_ms = ? WHERE id = ?", arrayOf<Any>(beforeMs, id))
+        }
+    }
+
+    private fun latestBefore(db: SQLiteDatabase, ms: Long, types: String): Int? =
+        db.rawQuery("SELECT type FROM screen WHERE ts_ms < ? AND type IN ($types) ORDER BY ts_ms DESC, id DESC LIMIT 1", arrayOf(ms.toString()))
+            .use { c -> if (c.moveToFirst()) c.getInt(0) else null }
+
+    private fun latestIdBefore(db: SQLiteDatabase, ms: Long, types: String): Long? =
+        db.rawQuery("SELECT id FROM screen WHERE ts_ms < ? AND type IN ($types) ORDER BY ts_ms DESC, id DESC LIMIT 1", arrayOf(ms.toString()))
+            .use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
     /** Adds [steps] onto the stored hours. */
     fun addHours(steps: Map<Long, Int>) {
@@ -71,17 +132,17 @@ internal class DayStore private constructor(context: Context) :
     }
 
     /** The open day: the latest one, normally without an end. */
-    fun openDay(): DayBounds? = queryDays("SELECT date, start_ms, end_ms FROM days ORDER BY start_ms DESC LIMIT 1").firstOrNull()
+    fun openDay(): DayBounds? = queryDays("SELECT $DAY_COLUMNS FROM days ORDER BY start_ms DESC LIMIT 1").firstOrNull()
 
     fun day(label: LocalDate): DayBounds? =
-        queryDays("SELECT date, start_ms, end_ms FROM days WHERE date = ?", label.toString()).firstOrNull()
+        queryDays("SELECT $DAY_COLUMNS FROM days WHERE date = ?", label.toString()).firstOrNull()
 
     fun dayAt(ms: Long): DayBounds? =
-        queryDays("SELECT date, start_ms, end_ms FROM days WHERE start_ms <= ? ORDER BY start_ms DESC LIMIT 1", ms.toString())
+        queryDays("SELECT $DAY_COLUMNS FROM days WHERE start_ms <= ? ORDER BY start_ms DESC LIMIT 1", ms.toString())
             .firstOrNull()?.takeIf { ms in it }
 
     fun days(from: LocalDate, to: LocalDate): List<DayBounds> =
-        queryDays("SELECT date, start_ms, end_ms FROM days WHERE date >= ? AND date <= ? ORDER BY start_ms", from.toString(), to.toString())
+        queryDays("SELECT $DAY_COLUMNS FROM days WHERE date >= ? AND date <= ? ORDER BY start_ms", from.toString(), to.toString())
 
     /** Replaces every day with [days]. */
     fun replaceDays(days: List<DayBounds>) {
@@ -108,6 +169,7 @@ internal class DayStore private constructor(context: Context) :
             put("date", day.label.toString())
             put("start_ms", day.startMs)
             if (day.endMs != null) put("end_ms", day.endMs) else putNull("end_ms")
+            if (day.startBy != null) put("start_by", day.startBy.key) else putNull("start_by")
         })
     }
 
@@ -116,7 +178,7 @@ internal class DayStore private constructor(context: Context) :
         readableDatabase.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
                 val label = runCatching { LocalDate.parse(c.getString(0)) }.getOrNull() ?: continue
-                out.add(DayBounds(label, c.getLong(1), if (c.isNull(2)) null else c.getLong(2)))
+                out.add(DayBounds(label, c.getLong(1), if (c.isNull(2)) null else c.getLong(2), DaySignal.of(c.getString(3))))
             }
         }
         return out
@@ -124,7 +186,10 @@ internal class DayStore private constructor(context: Context) :
 
     companion object {
         private const val NAME = "fork_day.db"
-        private const val VERSION = 1
+        private const val VERSION = 2
+        private const val DAY_COLUMNS = "date, start_ms, end_ms, start_by"
+        private const val MARKERS = "${ScreenTimeline.START}, ${ScreenTimeline.STOP}"
+        private const val STATES = "${ScreenTimeline.OFF}, ${ScreenTimeline.ON}, ${ScreenTimeline.UNLOCK}"
 
         @Volatile private var instance: DayStore? = null
 

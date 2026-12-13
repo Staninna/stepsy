@@ -43,6 +43,7 @@ internal class DayTestEnv(dayStartHour: Int = 0) {
         }
         DayStore.reset()
         DayClock.resetForTest()
+        ScreenLog.resetForTest()
         WallLog.dropPending()
         WallLog.reset()
     }
