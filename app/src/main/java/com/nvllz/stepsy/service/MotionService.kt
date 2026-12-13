@@ -794,6 +794,7 @@ internal class MotionService : Service() {
     }
 
     private fun checkMilestones() {
+        if (!com.nvllz.stepsy.fork.records.milestoneNotificationsEnabled()) return // fork: no milestone badges, no milestone notifications
         val total = mBaseTotal + mTodaysSteps
         val crossed = Util.MILESTONES.lastOrNull { it > mLastNotifiedMilestone && it <= total } ?: return
 

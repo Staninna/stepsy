@@ -25,6 +25,7 @@ class AchievementsActivity : AppCompatActivity() {
         Util.applyTheme(AppPreferences.theme)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (com.nvllz.stepsy.fork.records.showRecordsScreen(this)) return // fork: Records replaces Achievements
 
         val target = if (savedInstanceState == null) {
             intent?.getIntExtra(EXTRA_MILESTONE, -1)?.takeIf { it > 0 }

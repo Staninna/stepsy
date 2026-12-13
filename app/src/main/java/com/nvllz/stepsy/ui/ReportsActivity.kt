@@ -19,6 +19,7 @@ class ReportsActivity : AppCompatActivity() {
         Util.applyTheme(AppPreferences.theme)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (com.nvllz.stepsy.fork.trends.showTrendsScreen(this, parseBootRange(intent))) return // fork: Trends replaces Reports
 
         val boot = runBlocking { ReportBoot.load(applicationContext) }
         val bootRange = parseBootRange(intent)
