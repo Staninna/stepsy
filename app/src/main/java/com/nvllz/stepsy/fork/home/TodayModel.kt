@@ -44,6 +44,10 @@ data class TodayState(
     val usual: TodayStats.Usual? = null,
     /** "Now" for [usual], as a time of day. */
     val usualTime: String = "",
+    /** When the goal falls at a usual day's pace, as a time of day; today only, null when out of reach. */
+    val goalEta: String? = null,
+    /** The best total of any earlier day; today only. */
+    val bestBefore: Int? = null,
     /** 7-day against 30-day average; today only. */
     val trend: TodayStats.Trend? = null,
     /** False when the user turned the hourly breakdown off in settings. */

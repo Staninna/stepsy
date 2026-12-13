@@ -21,6 +21,12 @@ class HourProfile(
     val isEmpty: Boolean get() = days == 0
 }
 
+/** Average steps on weekdays (Monday to Friday) and on weekends. */
+data class WeekSplit(val weekday: Int, val weekend: Int)
+
+/** When days started, as minutes after midnight: the average, earliest and latest, over [days] days. */
+data class DayStarts(val average: Int, val earliest: Int, val latest: Int, val days: Int)
+
 /** The vs-previous-period comparison split from the rest of upstream's insights. */
 data class InsightSplit(val delta: PeriodDelta?, val same: Insight.SameAsPrevious?, val rest: List<Insight>)
 
@@ -93,6 +99,42 @@ object TrendStats {
     fun shares(steps: LongArray): FloatArray {
         val total = steps.sum()
         return FloatArray(steps.size) { if (total == 0L) 0f else steps[it].toFloat() / total }
+    }
+
+    /** The middle of the logged days (steps >= 0), averaging the two middle ones for an even count. */
+    fun median(days: Map<LocalDate, Int>): Int? {
+        val sorted = days.values.filter { it >= 0 }.sorted()
+        if (sorted.isEmpty()) return null
+        val mid = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[mid] else ((sorted[mid - 1].toLong() + sorted[mid]) / 2).toInt()
+    }
+
+    /** Weekday against weekend averages over logged days; null unless both have a day. */
+    fun weekSplit(days: Map<LocalDate, Int>): WeekSplit? {
+        val (weekend, weekday) = days.filter { it.value >= 0 }.entries
+            .partition { it.key.dayOfWeek == DayOfWeek.SATURDAY || it.key.dayOfWeek == DayOfWeek.SUNDAY }
+        if (weekend.isEmpty() || weekday.isEmpty()) return null
+        return WeekSplit(weekday.map { it.value }.average().roundToInt(), weekend.map { it.value }.average().roundToInt())
+    }
+
+    /**
+     * The period's total by [end] if every day after today goes like the average of the complete
+     * days before today. Today counts at least that average, since it is still running. Null
+     * without a complete day, or when the period doesn't hold today.
+     */
+    fun projection(days: Map<LocalDate, Int>, start: LocalDate, end: LocalDate, today: LocalDate): Long? {
+        if (today < start || today > end) return null
+        val past = days.filter { it.key >= start && it.key < today && it.value >= 0 }.values
+        if (past.isEmpty()) return null
+        val avg = past.sum().toDouble() / past.size
+        val left = end.toEpochDay() - today.toEpochDay()
+        return (past.sum() + maxOf((days[today] ?: 0).toDouble(), avg) + avg * left).roundToInt().toLong()
+    }
+
+    /** Average, earliest and latest of [minutes] (minutes after midnight); null without any. */
+    fun dayStarts(minutes: List<Int>): DayStarts? {
+        if (minutes.isEmpty()) return null
+        return DayStarts(minutes.average().roundToInt(), minutes.min(), minutes.max(), minutes.size)
     }
 
     /** Pulls the vs-previous comparison out of upstream's insights, so it can show as a chip. */

@@ -119,6 +119,16 @@ internal fun rememberTodayState(
             ?.let { HourlyData(it.slots, firstHour = dayStartHour, currentSlot = if (day == today) nowMinute / 60 else null) }
     }
 
+    val usual = if (day == today && hourly != null && loaded != null) {
+        TodayStats.comparedToUsual(hourly.slots, loaded.history, today, nowMinute)
+    } else null
+    val goalEta = if (usual != null && loaded != null) {
+        TodayStats.goalEta(steps, TodayStats.usualDays(loaded.history, today), nowMinute, goal)?.let { minute ->
+            val atMs = System.currentTimeMillis() + (minute - nowMinute) * 60_000L
+            Util.timeLabel(ctx, Util.dateAndMinuteFor(atMs).second)
+        }
+    } else null
+
     return TodayState(
         today = today,
         day = day,
@@ -136,9 +146,9 @@ internal fun rememberTodayState(
         paused = paused,
         stepsBlocked = stepsBlocked,
         activeHours = hourly?.takeIf { it.slots.any { s -> s > 0 } }?.let { TodayStats.activeHours(it.slots) },
-        usual = if (day == today && hourly != null && loaded != null) {
-            TodayStats.comparedToUsual(hourly.slots, loaded.history, today, nowMinute)
-        } else null,
+        usual = usual,
+        goalEta = goalEta,
+        bestBefore = if (day == today && anyDay != null) TodayStats.bestBefore(anyDay.totals, today) else null,
         usualTime = Util.timeLabel(ctx, nowWallMinute),
         trend = if (day == today && anyDay != null) TodayStats.averageTrend(anyDay.totals, today) else null,
         hourlyEnabled = hourlyEnabled,

@@ -5,6 +5,10 @@ import com.nvllz.stepsy.fork.data.HourProfile
 import com.nvllz.stepsy.fork.data.InsightSplit
 import com.nvllz.stepsy.fork.data.RecordStats
 import com.nvllz.stepsy.fork.data.TrendStats
+import com.nvllz.stepsy.fork.data.WeekSplit
+import com.nvllz.stepsy.fork.data.DayStarts
+import com.nvllz.stepsy.fork.day.DaySignal
+import com.nvllz.stepsy.fork.day.DayStore
 import com.nvllz.stepsy.util.AppPreferences
 import com.nvllz.stepsy.util.Database
 import com.nvllz.stepsy.util.DayPartStats
@@ -58,6 +62,12 @@ class TrendsData(
     val hours: HourProfile,
     val distance: Double,
     val kcal: Long,
+    val median: Int? = null,
+    val weekSplit: WeekSplit? = null,
+    /** The period's total at the current pace; null unless it is still running. */
+    val projection: Long? = null,
+    /** When the sleep-based days started; null without any. */
+    val dayStarts: DayStarts? = null,
 ) {
     val period: ReportPeriod get() = report.period
     val singleDay: Boolean get() = period.kind == ReportKind.CUSTOM && period.days == 1
@@ -109,6 +119,19 @@ internal object TrendsLoader {
             hours = TrendStats.hourProfile(slots),
             distance = prefs.distance(report.totalSteps),
             kcal = prefs.kcal(report.totalSteps),
+            median = TrendStats.median(days),
+            weekSplit = TrendStats.weekSplit(days),
+            projection = if (period.kind == ReportKind.CUSTOM) null else TrendStats.projection(days, period.start, period.end, today),
+            dayStarts = if (end.isBefore(period.start)) null else dayStarts(app, period.start, end),
         )
+    }
+
+    /** Wall-clock start of every day in range that a wake-up started, not the fallback hour. */
+    private fun dayStarts(ctx: Context, from: LocalDate, to: LocalDate): DayStarts? {
+        val zone = java.time.ZoneId.systemDefault()
+        val minutes = runCatching { DayStore.get(ctx).days(from, to) }.getOrDefault(emptyList())
+            .filter { it.startBy == DaySignal.SCREEN || it.startBy == DaySignal.STEPS }
+            .map { java.time.Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalTime().let { t -> t.hour * 60 + t.minute } }
+        return TrendStats.dayStarts(minutes)
     }
 }

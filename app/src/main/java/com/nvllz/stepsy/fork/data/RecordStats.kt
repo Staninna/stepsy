@@ -32,9 +32,23 @@ data class Records(
     val currentStreak: Streak?,
     val longestStreak: Streak?,
     val topDays: List<DayBest>,
+    /** Null without a logged day last year by today's date. */
+    val yearToDate: YearToDate? = null,
 ) {
     val goalHitRate: Int get() = TrendStats.goalHitRate(goalDays, daysTracked)
 }
+
+/** This year's steps so far against last year's by the same date, [lastEnd]. */
+data class YearToDate(val thisYear: Long, val lastYear: Long, val lastEnd: LocalDate) {
+    /** Change against last year in whole percent, null when last year had no steps. */
+    val percent: Int? get() = if (lastYear <= 0) null else Math.round((thisYear - lastYear) * 100.0 / lastYear).toInt()
+}
+
+/** A walking route to measure lifetime distance against; [key] names its string. */
+data class Route(val key: String, val km: Double)
+
+/** [done] routes covered so far and the [next] one, null once all are done. */
+data class Journey(val done: Int, val next: Route?)
 
 object RecordStats {
     const val TOP_DAYS = 5
@@ -121,6 +135,7 @@ object RecordStats {
             currentStreak = currentStreak(byDate, goal, today),
             longestStreak = longest,
             topDays = top,
+            yearToDate = yearToDate(byDate, today),
         )
     }
 
@@ -137,6 +152,36 @@ object RecordStats {
         while (met(start.minusDays(1))) start = start.minusDays(1)
         return Streak((end.toEpochDay() - start.toEpochDay() + 1).toInt(), start, end)
     }
+
+    /**
+     * This year from 1 January through [today] against last year through the same date (28
+     * February stands in for a leap day). Null when last year has no logged day in that stretch.
+     */
+    fun yearToDate(days: Map<LocalDate, Int>, today: LocalDate): YearToDate? {
+        val lastEnd = today.minusYears(1)
+        fun sum(from: LocalDate, to: LocalDate) =
+            days.filter { it.key >= from && it.key <= to && it.value >= 0 }.values.map { it.toLong() }
+        val last = sum(LocalDate.of(lastEnd.year, 1, 1), lastEnd)
+        if (last.isEmpty()) return null
+        return YearToDate(sum(LocalDate.of(today.year, 1, 1), today).sum(), last.sum(), lastEnd)
+    }
+
+    /** Where [km] gets you along [JOURNEYS]: how many are done and the next one, if any. */
+    fun journey(km: Double): Journey {
+        val done = JOURNEYS.count { km >= it.km }
+        return Journey(done, JOURNEYS.getOrNull(done))
+    }
+
+    /** Walking routes and distances, shortest first, by their usual length in kilometres. */
+    val JOURNEYS = listOf(
+        Route("west_highland_way", 154.0),
+        Route("camino_frances", 780.0),
+        Route("te_araroa", 3_000.0),
+        Route("appalachian_trail", 3_524.0),
+        Route("pacific_crest_trail", 4_265.0),
+        Route("earth", EARTH_KM),
+        Route("moon", 384_400.0),
+    )
 
     /** Kilometres walked for [steps] at a step length in centimetres. */
     fun km(steps: Long, stepLengthCm: Float): Double = steps * stepLengthCm.toDouble() / 100_000.0

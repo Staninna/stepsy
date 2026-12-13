@@ -122,6 +122,7 @@ fun TodayScreen(
         ) {
             state.usual?.let { UsualCard(it, state.day, state.usualTime) }
             StatGrid(state)
+            if (state.isToday) AimRow(state)
             state.trend?.let { TrendTile(it) }
             if (state.hourlyEnabled) {
                 // Keyed by day, so a new day starts without a selected hour and replays the reveal.
@@ -288,6 +289,38 @@ private fun StatGrid(state: TodayState) {
                 R.drawable.ic_star_filled, MaterialShapes.SoftBurst, colors.tertiary, colors.onTertiary,
                 value = if (state.goal > 0) pluralStringResource(R.plurals.days_with_count, state.streak, state.streak) else none,
                 label = stringResource(R.string.fork_home_streak),
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/** When the goal falls at a usual pace, and how far off the best day is. Empty when neither applies. */
+@Composable
+private fun AimRow(state: TodayState) {
+    val colors = MaterialTheme.colorScheme
+    val numbers = remember { NumberFormat.getIntegerInstance() }
+    val eta = state.goalEta?.takeIf { !state.reached }
+    val best = state.bestBefore
+    if (eta == null && best == null) return
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (eta != null) {
+            StatTile(
+                R.drawable.ic_target, MaterialShapes.Cookie6Sided, colors.primaryContainer, colors.onPrimaryContainer,
+                value = stringResource(R.string.fork_home_eta_value, eta),
+                label = stringResource(R.string.fork_home_eta_label),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        if (best != null) {
+            val beaten = state.steps > best
+            StatTile(
+                R.drawable.ic_trophy, MaterialShapes.Sunny,
+                if (beaten) colors.tertiary else colors.tertiaryContainer,
+                if (beaten) colors.onTertiary else colors.onTertiaryContainer,
+                value = if (beaten) stringResource(R.string.fork_home_best_new) else numbers.format(best - state.steps + 1),
+                label = if (beaten) stringResource(R.string.fork_home_best_previous, numbers.format(best))
+                else stringResource(R.string.fork_home_best_to_go, numbers.format(best)),
                 modifier = Modifier.weight(1f),
             )
         }

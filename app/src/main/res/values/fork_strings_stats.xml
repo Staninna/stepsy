@@ -53,4 +53,27 @@
     <string name="fork_records_earth_laps">%1$s times around the Earth</string>
     <string name="fork_records_earth_summary">The equator is 40,075 km long</string>
     <string name="fork_records_empty">No steps yet. Your records show up here after your first day of walking.</string>
+    <string name="fork_trends_median">Median day</string>
+    <string name="fork_trends_median_summary">Half your days had more than this</string>
+    <string name="fork_trends_week_split">Weekdays and weekends</string>
+    <string name="fork_trends_week_split_summary">%1$s on weekdays, %2$s on weekends</string>
+    <string name="fork_trends_projection">On pace for</string>
+    <string name="fork_trends_projection_summary">If the rest goes like it has so far</string>
+    <string name="fork_trends_day_starts">Your day started</string>
+    <string name="fork_trends_day_starts_summary">Earliest %1$s, latest %2$s, over %3$d days</string>
+    <string name="fork_records_this_year">This year</string>
+    <string name="fork_records_ytd">So far in %1$d</string>
+    <string name="fork_records_ytd_summary">%1$s by %2$s</string>
+    <string name="fork_records_ytd_change">Against %1$d by this date</string>
+    <string name="fork_records_journey_next">Next: %1$s</string>
+    <string name="fork_records_journey_progress">%1$s of %2$s</string>
+    <string name="fork_records_journey_all">Every route done, including the Moon</string>
+    <string name="fork_records_journey_done">Routes walked: %1$d of %2$d</string>
+    <string name="fork_route_west_highland_way">West Highland Way</string>
+    <string name="fork_route_camino_frances">Camino Francés</string>
+    <string name="fork_route_te_araroa">Te Araroa</string>
+    <string name="fork_route_appalachian_trail">Appalachian Trail</string>
+    <string name="fork_route_pacific_crest_trail">Pacific Crest Trail</string>
+    <string name="fork_route_earth">Around the Earth</string>
+    <string name="fork_route_moon">To the Moon</string>
 </resources>

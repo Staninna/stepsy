@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -82,6 +83,7 @@ import com.nvllz.stepsy.fork.common.ShapeBadge
 import com.nvllz.stepsy.fork.common.StatValue
 import com.nvllz.stepsy.fork.data.TrendStats
 import com.nvllz.stepsy.util.DayPartStats
+import com.nvllz.stepsy.util.Util
 import com.nvllz.stepsy.util.Insight
 import com.nvllz.stepsy.util.RecordScope
 import com.nvllz.stepsy.util.ReportBucket
@@ -578,6 +580,7 @@ private fun ChartCard(d: TrendsData, state: TrendsState) {
 private fun StatsGroup(d: TrendsData, state: TrendsState) {
     val report = d.report
     val dates = rememberStatsDates(state.prefs.datePattern, state.today)
+    val ctx = LocalContext.current
     Group {
         report.bestDay?.let { (date, steps) ->
             item {
@@ -606,6 +609,47 @@ private fun StatsGroup(d: TrendsData, state: TrendsState) {
                         )
                     }
                 }
+            }
+        }
+        if (!d.singleDay) {
+            d.median?.let { m ->
+                item {
+                    ListRow(
+                        stringResource(R.string.fork_trends_median),
+                        summary = stringResource(R.string.fork_trends_median_summary),
+                        icon = R.drawable.ic_chart_bar,
+                    ) { Text(StatsFormat.int(m), style = MaterialTheme.typography.titleLarge) }
+                }
+            }
+            d.weekSplit?.let { w ->
+                item {
+                    ListRow(
+                        stringResource(R.string.fork_trends_week_split),
+                        summary = stringResource(R.string.fork_trends_week_split_summary, StatsFormat.int(w.weekday), StatsFormat.int(w.weekend)),
+                        icon = R.drawable.ic_firstday,
+                    )
+                }
+            }
+        }
+        d.projection?.let { p ->
+            item {
+                ListRow(
+                    stringResource(R.string.fork_trends_projection),
+                    summary = stringResource(R.string.fork_trends_projection_summary),
+                    icon = R.drawable.ic_progress,
+                ) { Text(StatsFormat.int(p), style = MaterialTheme.typography.titleLarge) }
+            }
+        }
+        d.dayStarts?.let { ds ->
+            item {
+                ListRow(
+                    stringResource(R.string.fork_trends_day_starts),
+                    summary = if (ds.days >= 2) stringResource(
+                        R.string.fork_trends_day_starts_summary,
+                        Util.timeLabel(ctx, ds.earliest), Util.timeLabel(ctx, ds.latest), ds.days,
+                    ) else null,
+                    icon = R.drawable.ic_clock,
+                ) { Text(Util.timeLabel(ctx, ds.average), style = MaterialTheme.typography.titleLarge) }
             }
         }
     }

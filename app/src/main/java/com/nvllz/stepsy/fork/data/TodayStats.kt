@@ -76,9 +76,7 @@ object TodayStats {
         today: LocalDate,
         minute: Int,
     ): Usual? {
-        val days = (1..USUAL_WEEKS).mapNotNull { week ->
-            history[today.minusWeeks(week.toLong())]?.takeIf { slots -> slots.any { it > 0 } }
-        }
+        val days = usualDays(history, today)
         if (days.isEmpty()) return null
         val hour = (minute / 60).coerceIn(0, todaySlots.size - 1)
         var todayBy = 0
@@ -86,6 +84,33 @@ object TodayStats {
         val usual = days.map { stepsBy(it, minute) }.average()
         return Usual(todayBy, usual.roundToInt(), days.size)
     }
+
+    /** The same weekday's hourly slots over the last [USUAL_WEEKS] weeks, days without steps left out. */
+    fun usualDays(history: Map<LocalDate, IntArray>, today: LocalDate): List<IntArray> =
+        (1..USUAL_WEEKS).mapNotNull { week ->
+            history[today.minusWeeks(week.toLong())]?.takeIf { slots -> slots.any { it > 0 } }
+        }
+
+    /**
+     * The minute of the day when today reaches [goal] if the rest of it goes like a usual day of this
+     * weekday: today's [stepsNow] plus what a usual day adds after [minute]. Checked every
+     * [ETA_STEP_MINUTES]. Null when the goal is already met, there is no goal or usual day, or a
+     * usual day wouldn't get there before the day ends.
+     */
+    fun goalEta(stepsNow: Int, usual: List<IntArray>, minute: Int, goal: Int): Int? {
+        if (goal <= 0 || stepsNow >= goal || usual.isEmpty()) return null
+        val base = usual.map { stepsBy(it, minute) }.average()
+        var m = minute
+        while (m <= MINUTES_PER_DAY) {
+            if (stepsNow + usual.map { stepsBy(it, m) }.average() - base >= goal) return m
+            m += ETA_STEP_MINUTES
+        }
+        return null
+    }
+
+    /** The highest total of any day before [today], null without one. */
+    fun bestBefore(totals: Map<LocalDate, Int>, today: LocalDate): Int? =
+        totals.filter { it.key < today && it.value > 0 }.values.maxOrNull()
 
     /** The 7-day average against the 30-day average, both over complete days before today. */
     data class Trend(val avg7: Int, val avg30: Int) {
@@ -105,6 +130,8 @@ object TodayStats {
         if (week.isEmpty() || month.size < minDays) return null
         return Trend(week.average().roundToInt(), month.average().roundToInt())
     }
+
+    const val ETA_STEP_MINUTES = 5
 
     private const val MINUTES_PER_DAY = 24 * 60
 }

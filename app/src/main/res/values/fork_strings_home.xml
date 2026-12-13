@@ -53,4 +53,9 @@
     <string name="fork_home_save">Save</string>
     <string name="fork_home_confirm_lower_title">Lower the step count?</string>
     <string name="fork_home_confirm_lower">Lower it</string>
+    <string name="fork_home_eta_value">~%1$s</string>
+    <string name="fork_home_eta_label">Goal at your usual pace</string>
+    <string name="fork_home_best_to_go">To beat your best day of %1$s</string>
+    <string name="fork_home_best_new">New best day</string>
+    <string name="fork_home_best_previous">Was %1$s</string>
 </resources>

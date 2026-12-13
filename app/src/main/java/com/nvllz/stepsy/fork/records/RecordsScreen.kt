@@ -47,7 +47,10 @@ import com.nvllz.stepsy.fork.common.SectionTitle
 import com.nvllz.stepsy.fork.common.ShapeBadge
 import com.nvllz.stepsy.fork.data.RecordStats
 import com.nvllz.stepsy.fork.data.Records
+import com.nvllz.stepsy.fork.data.Route
 import com.nvllz.stepsy.fork.data.Streak
+import com.nvllz.stepsy.fork.data.YearToDate
+import com.nvllz.stepsy.fork.trends.StatsPrefs
 import com.nvllz.stepsy.fork.trends.EmptyCard
 import com.nvllz.stepsy.fork.trends.PercentRing
 import com.nvllz.stepsy.fork.trends.StatsDates
@@ -81,10 +84,14 @@ fun RecordsScreen(state: RecordsState?, modifier: Modifier = Modifier, contentPa
             SectionTitle(stringResource(R.string.fork_records_top_days))
             TopDays(records, dates)
         }
+        records.yearToDate?.let { ytd ->
+            SectionTitle(stringResource(R.string.fork_records_this_year))
+            YearToDateRow(ytd, state.today.year, dates)
+        }
         SectionTitle(stringResource(R.string.fork_records_lifetime))
         Lifetime(state, records)
         SectionTitle(stringResource(R.string.fork_records_compare))
-        Comparisons(state.km)
+        Comparisons(state)
     }
 }
 
@@ -331,7 +338,8 @@ private fun Tile(@DrawableRes icon: Int, polygon: RoundedPolygon, tone: Tone, va
 }
 
 @Composable
-private fun Comparisons(km: Double) {
+private fun Comparisons(state: RecordsState) {
+    val km = state.km
     val cs = MaterialTheme.colorScheme
     val laps = RecordStats.earthLaps(km)
     Group {
@@ -363,5 +371,80 @@ private fun Comparisons(km: Double) {
                 }
             }
         }
+        item { JourneyRow(state) }
     }
 }
+
+@Composable
+private fun YearToDateRow(ytd: YearToDate, year: Int, dates: StatsDates) {
+    Group {
+        item {
+            RecordRow(
+                R.drawable.ic_chart_line, MaterialShapes.Gem, Tone.PRIMARY,
+                stringResource(R.string.fork_records_ytd, year),
+                stringResource(R.string.fork_records_ytd_summary, StatsFormat.int(ytd.lastYear), dates.short(ytd.lastEnd)),
+                StatsFormat.int(ytd.thisYear),
+            )
+        }
+        ytd.percent?.let { pct ->
+            item {
+                RecordRow(
+                    if (pct >= 0) R.drawable.ic_fork_home_trending_up else R.drawable.ic_fork_home_trending_down,
+                    MaterialShapes.Pentagon, if (pct >= 0) Tone.TERTIARY else Tone.SECONDARY,
+                    stringResource(R.string.fork_records_ytd_change, year - 1),
+                    null,
+                    StatsFormat.signedPercent(pct),
+                )
+            }
+        }
+    }
+}
+
+/** Lifetime distance measured against [RecordStats.JOURNEYS]: the next route and how far along it. */
+@Composable
+private fun JourneyRow(state: RecordsState) {
+    val cs = MaterialTheme.colorScheme
+    val journey = RecordStats.journey(state.km)
+    val next = journey.next
+    val unit = stringResource(if (state.prefs.imperial) R.string.unit_mi else R.string.unit_km)
+    fun dist(km: Double) = StatsFormat.int(Math.round(if (state.prefs.imperial) km * StatsPrefs.MILES_PER_KM else km)) + " " + unit
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val (bg, fg) = toneColors(Tone.PRIMARY)
+        ShapeBadge(R.drawable.ic_distance, polygon = MaterialShapes.Cookie12Sided, container = bg, content = fg, size = 44.dp)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (next == null) stringResource(R.string.fork_records_journey_all)
+                else stringResource(R.string.fork_records_journey_next, routeName(next)),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                if (next == null) stringResource(R.string.fork_records_journey_done, journey.done, RecordStats.JOURNEYS.size)
+                else stringResource(R.string.fork_records_journey_progress, dist(state.km), dist(next.km)) + " · " +
+                    stringResource(R.string.fork_records_journey_done, journey.done, RecordStats.JOURNEYS.size),
+                style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant,
+            )
+            if (next != null) {
+                Spacer(Modifier.height(10.dp))
+                LinearWavyProgressIndicator(
+                    progress = { (state.km / next.km).toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = cs.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun routeName(route: Route): String = stringResource(
+    when (route.key) {
+        "west_highland_way" -> R.string.fork_route_west_highland_way
+        "camino_frances" -> R.string.fork_route_camino_frances
+        "te_araroa" -> R.string.fork_route_te_araroa
+        "appalachian_trail" -> R.string.fork_route_appalachian_trail
+        "pacific_crest_trail" -> R.string.fork_route_pacific_crest_trail
+        "earth" -> R.string.fork_route_earth
+        else -> R.string.fork_route_moon
+    },
+)

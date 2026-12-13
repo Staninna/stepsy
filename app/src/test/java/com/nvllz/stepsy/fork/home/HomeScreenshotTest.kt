@@ -61,6 +61,8 @@ class HomeScreenshotTest {
         activeHours: Int? = 5,
         distance: String = "4.21 km",
         calories: String = "268 kcal",
+        goalEta: String? = "18:40",
+        bestBefore: Int? = 14_210,
     ) = TodayState(
         today = today,
         day = day,
@@ -79,6 +81,8 @@ class HomeScreenshotTest {
         activeHours = activeHours,
         usual = usual,
         usualTime = "14:20",
+        goalEta = goalEta,
+        bestBefore = bestBefore,
         trend = trend,
         hourly = hourly,
         chartLine = line,
