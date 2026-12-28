@@ -192,9 +192,9 @@ fun ForkDailyGoalsScreen(onBack: () -> Unit) {
                 }
                 StepNotificationMode.LIVE -> {
                     scope.launch {
+                        // The progress setting stays: it is what the notification shows between walks.
                         AppPreferences.liveNotification = true
-                        AppPreferences.dailyGoalNotificationProgressbar = false
-                        push(false, AppPreferences.dailyGoalTarget)
+                        push(progress, AppPreferences.dailyGoalTarget)
                     }
                     when {
                         liveOff -> openChannel(CHANNEL_STEPS)

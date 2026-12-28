@@ -66,6 +66,7 @@ internal class MotionService : Service() {
     private var mImportHold = false
     private var mSensorManager: SensorManager? = null
     private var mCachedLive = false
+    private val mLive by lazy { com.nvllz.stepsy.fork.live.LiveCount(this, handler) { if (!isCountingPaused) postStepsNotification() } } // fork: the live count only shows during a walk
 
     private val pauseChannelId = "com.nvllz.stepsy.PAUSE_CHANNEL_ID"
     private val pauseNotificationId = 3844
@@ -171,6 +172,7 @@ internal class MotionService : Service() {
             if (mCachedVehicleFilter && activityRecognitionManager.isInVehicle) return com.nvllz.stepsy.fork.count.StepReadings.clear(this) // fork: no saved reading from before the ride
 
             mTodaysSteps += delta
+            if (mCachedLive) mLive.onSteps(delta) // fork: the live count only shows during a walk
             if (delta > 0 && mCachedHourly == true) recordSlot(eventTimestamp, delta)
             checkMilestones()
 
@@ -354,7 +356,7 @@ internal class MotionService : Service() {
 
         val formattedSteps = Util.formatSteps(mTodaysSteps)
         val formattedTarget = Util.formatSteps(dailyTarget)
-        val promoted = mCachedLive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+        val promoted = mCachedLive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && mLive.walking // fork: the live count only shows during a walk
 
         val stepsPlural = resources.getQuantityString(R.plurals.steps_formatted, mTodaysSteps, formattedSteps)
         val stepsWord = resources.getQuantityString(R.plurals.steps_word, mTodaysSteps)
@@ -393,7 +395,7 @@ internal class MotionService : Service() {
             .setGroup("com.nvllz.stepsy.STEP_GROUP")
             .addAction(R.drawable.ic_notification, getString(R.string.action_pause), pausePendingIntent)
             .apply {
-                if (showProgressbar && dailyTarget > 0) {
+                if ((showProgressbar || promoted) && dailyTarget > 0) { // fork: the live card always has the goal
                     val progress = stepGoalPercentage.coerceIn(0, 100)
                     if (progress < 100) {
                         setContentTitle(notificationTitleProgress)
@@ -413,6 +415,7 @@ internal class MotionService : Service() {
 
         if (promoted) {
             builder.setOngoing(true)
+            com.nvllz.stepsy.fork.live.LiveCount.showProgress(this, builder, mTodaysSteps, dailyTarget) // fork: a bar toward the goal
             runCatching {
                 builder.setRequestPromotedOngoing(true)
                 builder.setShortCriticalText(formattedSteps)
@@ -830,6 +833,7 @@ internal class MotionService : Service() {
         isRunning = false
         com.nvllz.stepsy.fork.day.ScreenLog.stop(this) // fork: screen use as a sleep signal
         com.nvllz.stepsy.fork.count.StepFeed.stop(this) // fork: debug builds take readings over adb
+        if (::handler.isInitialized) mLive.stop() // fork: no alarm left behind
         stopTimedPauseMonitoring()
         MidnightResetReceiver.cancelMidnightAlarm(this)
         if (::mListener.isInitialized) mSensorManager?.unregisterListener(mListener)
