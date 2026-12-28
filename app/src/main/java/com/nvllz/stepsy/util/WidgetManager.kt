@@ -21,7 +21,7 @@ object WidgetManager {
         val stepsToUse = steps ?: AppPreferences.steps
         val goal = AppPreferences.dailyGoalTarget
 
-        if (stepsToUse == lastRenderedSteps && goal == lastRenderedGoal) return
+        if (!com.nvllz.stepsy.fork.widget.ForkWidgets.changed(context, stepsToUse) && stepsToUse == lastRenderedSteps && goal == lastRenderedGoal) return // fork: the pause mark and the week
 
         if (immediate) {
             performWidgetUpdates(context, stepsToUse, goal)

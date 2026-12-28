@@ -40,7 +40,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -75,6 +74,7 @@ import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.common.Group
 import com.nvllz.stepsy.fork.common.ListRow
 import com.nvllz.stepsy.fork.common.SectionTitle
+import com.nvllz.stepsy.fork.settings.toggle
 import com.nvllz.stepsy.fork.theme.LocalForkDark
 import com.nvllz.stepsy.ui.widgetconfig.WidgetConfigType
 import com.nvllz.stepsy.ui.widgetconfig.WidgetConfigValues
@@ -183,20 +183,19 @@ fun ForkWidgetConfigScreen(
                 onInvert = { inverseBackdrop = !inverseBackdrop },
                 onShuffle = { previewSteps = Random.nextInt(100, 16_001) },
             )
+            if (type == WidgetConfigType.RING) Text(
+                stringResource(R.string.fork_widget_wide_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            )
 
             SectionTitle(stringResource(R.string.fork_widget_section_look))
+            val colorsTitle = stringResource(R.string.fork_widget_dynamic_colors)
+            val colorsSummary = stringResource(R.string.fork_widget_dynamic_colors_summary)
             Group {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    item(onClick = { dynamicColors = !dynamicColors }) {
-                        ListRow(
-                            title = stringResource(R.string.fork_widget_dynamic_colors),
-                            summary = stringResource(R.string.fork_widget_dynamic_colors_summary),
-                            icon = R.drawable.ic_bulb,
-                        ) {
-                            Spacer(Modifier.size(12.dp))
-                            Switch(checked = dynamicColors, onCheckedChange = { dynamicColors = it })
-                        }
-                    }
+                    toggle(colorsTitle, colorsSummary, R.drawable.ic_bulb, checked = dynamicColors) { dynamicColors = it }
                 }
                 item {
                     ListRow(title = stringResource(R.string.theme), icon = R.drawable.ic_theme)

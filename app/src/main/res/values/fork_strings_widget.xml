@@ -6,6 +6,13 @@
     <string name="fork_widget_title_ring">Goal ring widget</string>
     <string name="fork_widget_cancel">Cancel</string>
 
+    <string name="fork_widget_week">Goal reached on %1$d of the last %2$d days</string>
+    <string name="fork_widget_week_total">%1$s steps in the last %2$d days</string>
+    <string name="fork_widget_wide_hint">Make this widget wide on your home screen to see the last seven days next to the ring.</string>
+
+    <!-- The quick settings tile: steps, goal -->
+    <string name="fork_tile_progress">%1$s of %2$s</string>
+
     <string name="fork_widget_section_look">Look</string>
     <string name="fork_widget_section_content">Content</string>
     <string name="fork_widget_section_goal">Goal reached</string>

@@ -21,6 +21,7 @@ class WidgetScreenshotTest {
                 WidgetRender.single(type.name.lowercase(), type, values(type), dark)
             }
             WidgetRender.variants("variants", dark, values(WidgetConfigType.RING))
+            WidgetRender.rings(dark, values(WidgetConfigType.RING))
         }
     }
 }

@@ -20,6 +20,7 @@ import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.nvllz.stepsy.R
+import com.nvllz.stepsy.fork.day.GoalHistory
 import com.nvllz.stepsy.ui.MainActivity
 import com.nvllz.stepsy.ui.widgetconfig.WidgetConfigType
 import com.nvllz.stepsy.ui.widgetconfig.WidgetConfigValues
@@ -28,21 +29,49 @@ import com.nvllz.stepsy.ui.widgetconfig.WidgetReachedColor
 import com.nvllz.stepsy.ui.widgetconfig.WidgetStepCountFormat
 import com.nvllz.stepsy.ui.widgetconfig.WidgetThemeMode
 import com.nvllz.stepsy.util.AppPreferences
+import com.nvllz.stepsy.util.Database
 import com.nvllz.stepsy.util.Util
 import java.text.NumberFormat
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+/** One day of the wide ring: its steps against the goal it had. */
+data class ForkWidgetDay(val date: LocalDate, val steps: Int, val goal: Int) {
+    val reached: Boolean get() = goal > 0 && steps >= goal
+}
 
 /** What a widget shows: today's steps, the distance line and the daily goal (0 = no goal). */
-data class ForkWidgetContent(val steps: Int, val distance: String, val goal: Int) {
+data class ForkWidgetContent(
+    val steps: Int,
+    val distance: String,
+    val goal: Int,
+    val paused: Boolean = false,
+    /** The last seven days, today last; only the ring widget has them. */
+    val week: List<ForkWidgetDay> = emptyList(),
+) {
     companion object {
         /** Live values from upstream's preferences. */
         fun current(context: Context, steps: Int, type: WidgetConfigType) = ForkWidgetContent(
             steps = steps,
             distance = context.getString(R.string.distance_today, Util.stepsToDistance(steps), Util.distanceUnit()),
             goal = if (type == WidgetConfigType.RING) AppPreferences.dailyGoalTarget else 0,
+            paused = AppPreferences.isPaused,
+            week = if (type == WidgetConfigType.RING) week(context, steps) else emptyList(),
         )
+
+        /** The last seven days with [today] as the running count. */
+        internal fun week(context: Context, today: Int): List<ForkWidgetDay> {
+            val last = LocalDate.parse(Util.todayDateString())
+            val days = (6L downTo 0L).map { last.minusDays(it) }
+            val steps = Database.getInstance(context).getEntries(days.first().toString(), last.toString()).associate { it.date to it.steps }
+            val goals = GoalHistory.read(context)
+            return days.map { ForkWidgetDay(it, if (it == last) today else steps[it.toString()] ?: 0, goals.on(it)) }
+        }
     }
 }
 
@@ -52,6 +81,9 @@ data class ForkWidgetContent(val steps: Int, val distance: String, val goal: Int
  * launcher only ever scales it down.
  */
 data class ForkWidgetSize(val width: Float, val height: Float, val largeWidth: Float = width, val largeHeight: Float = height) {
+    /** Room for the last seven days beside the ring, held upright. Anything near a square stays the ring alone. */
+    val wide: Boolean get() = width >= 240f && width >= largeHeight * 1.35f
+
     companion object {
         fun of(type: WidgetConfigType): ForkWidgetSize = when (type) {
             WidgetConfigType.ICON, WidgetConfigType.PLAIN -> ForkWidgetSize(220f, 96f)
@@ -138,6 +170,22 @@ internal object ForkWidgetPrefs {
 /** Builds and pushes the fork's widget designs. The four upstream providers hand off here. */
 object ForkWidgets {
 
+    /** What the widgets last showed besides the steps and goal that upstream's WidgetManager compares. */
+    private var shown: Any? = null
+
+    /**
+     * Hook in WidgetManager, which skips an update when steps and goal are the same: true when
+     * counting was paused or resumed, or one of the last seven days changed.
+     */
+    @JvmStatic
+    @Synchronized
+    fun changed(context: Context, steps: Int): Boolean {
+        val now = AppPreferences.isPaused to ForkWidgetContent.week(context, steps).dropLast(1)
+        if (now == shown) return false
+        shown = now
+        return true
+    }
+
     /** Hook target for each provider's updateWidget. Always handles the update; returns true. */
     @JvmStatic
     fun update(context: Context, appWidgetId: Int, steps: Int, type: WidgetConfigType): Boolean {
@@ -163,13 +211,14 @@ object ForkWidgets {
         val colors = ForkWidgetColors(context, values)
         val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val scale = values.textScale / 100f
+        val wide = type == WidgetConfigType.RING && size.wide && content.week.isNotEmpty()
         val views = RemoteViews(
             context.packageName,
             when (type) {
                 WidgetConfigType.ICON -> R.layout.fork_widget_icon
                 WidgetConfigType.COMPACT -> R.layout.fork_widget_compact
                 WidgetConfigType.PLAIN -> R.layout.fork_widget_plain
-                WidgetConfigType.RING -> R.layout.fork_widget_ring
+                WidgetConfigType.RING -> if (wide) R.layout.fork_widget_ring_week else R.layout.fork_widget_ring
             },
         )
         val paint = Painter(views, night)
@@ -177,6 +226,9 @@ object ForkWidgets {
         val background = if (type == WidgetConfigType.COMPACT) colors.primaryContainer else colors.surface
         paint.color(R.id.fork_widget_bg, "setColorFilter", background)
         views.setInt(R.id.fork_widget_bg, "setImageAlpha", (255 * values.opacity / 100f).roundToInt().coerceIn(0, 255))
+
+        views.setViewVisibility(R.id.fork_widget_paused, visible(content.paused))
+        paint.color(R.id.fork_widget_paused, "setColorFilter", if (type == WidgetConfigType.COMPACT) colors.onPrimaryContainer else colors.onSurfaceVariant)
 
         val stepsText = values.stepCountFormat.format(context, content.steps)
         when (type) {
@@ -216,7 +268,11 @@ object ForkWidgets {
                 paint.color(R.id.fork_widget_steps, "setTextColor", colors.onSurface)
                 views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, 20f * scale)
             }
-            WidgetConfigType.RING -> bindRing(context, views, paint, colors, content, values, size, stepsText)
+            WidgetConfigType.RING -> {
+                val ring = if (!wide) size else size.copy(width = size.width * RING_SHARE, largeWidth = size.largeWidth * RING_SHARE)
+                bindRing(context, views, paint, colors, content, values, ring, stepsText, fit = wide)
+                if (wide) bindWeek(context, views, paint, colors, content.week, size)
+            }
         }
         return views
     }
@@ -230,6 +286,8 @@ object ForkWidgets {
         values: WidgetConfigValues,
         size: ForkWidgetSize,
         stepsText: String,
+        /** Shrinks the number to stay inside the ring, for a large content size. */
+        fit: Boolean,
     ) {
         val scale = values.textScale / 100f
         val density = context.resources.displayMetrics.density
@@ -257,10 +315,48 @@ object ForkWidgets {
             R.id.fork_widget_detail,
             if (hasGoal) NumberFormat.getIntegerInstance().format((progress * 100f).toInt()) + "%" else content.distance,
         )
-        val stepsSp = (ringDp * 0.19f).coerceIn(16f, 44f) * scale
+        val wantedSp = (ringDp * 0.19f).coerceIn(16f, 44f) * scale
+        val stepsSp = if (fit) fitSp(context, stepsText, wantedSp, ringDp * 0.68f, bold = true) else wantedSp
         views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, stepsSp)
         views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, (stepsSp * 0.46f).coerceAtLeast(11f))
     }
+
+    /** Seven dots that fill up with the steps of their day. A day that made its goal is a cookie. */
+    private fun bindWeek(context: Context, views: RemoteViews, paint: Painter, colors: ForkWidgetColors, week: List<ForkWidgetDay>, size: ForkWidgetSize) {
+        val density = context.resources.displayMetrics.density
+        val dot = min(26f, (size.width * (1 - RING_SHARE) - 20f) / week.size) * density
+        week.forEachIndexed { i, day ->
+            val (track, fill, name) = WEEK_IDS[i]
+            val share = if (day.goal > 0) (day.steps / day.goal.toFloat()).coerceIn(0f, 1f) else 0f
+            views.setViewVisibility(track, if (day.reached) View.INVISIBLE else View.VISIBLE)
+            paint.color(track, "setColorFilter", colors.track)
+            views.setViewVisibility(fill, if (share > 0f) View.VISIBLE else View.INVISIBLE)
+            views.setImageViewResource(fill, if (day.reached) R.drawable.ic_fork_widget_cookie else R.drawable.fork_widget_dot)
+            // The filled area, not its width, grows with the steps.
+            val inset = if (day.reached) 0 else (dot * (1f - sqrt(share)) / 2f).roundToInt().coerceAtLeast((2 * density).roundToInt())
+            views.setViewPadding(fill, inset, inset, inset, inset)
+            paint.color(fill, "setColorFilter", if (day.reached) colors.primary else colors.primary.blend(colors.track, 0.45f))
+            views.setTextViewText(name, day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()))
+            paint.color(name, "setTextColor", if (i == week.lastIndex) colors.onSurface else colors.onSurfaceVariant)
+        }
+        val title = if (week.last().goal > 0) context.getString(R.string.fork_widget_week, week.count { it.reached }, week.size)
+        else context.getString(R.string.fork_widget_week_total, Util.formatSteps(week.sumOf { it.steps }), week.size)
+        views.setTextViewText(R.id.fork_widget_week_title, title)
+        paint.color(R.id.fork_widget_week_title, "setTextColor", colors.onSurface)
+    }
+
+    /** The ring's share of a wide widget, as in fork_widget_ring_week.xml. */
+    private const val RING_SHARE = 0.46f
+
+    private val WEEK_IDS = listOf(
+        Triple(R.id.fork_widget_day_track_0, R.id.fork_widget_day_fill_0, R.id.fork_widget_day_name_0),
+        Triple(R.id.fork_widget_day_track_1, R.id.fork_widget_day_fill_1, R.id.fork_widget_day_name_1),
+        Triple(R.id.fork_widget_day_track_2, R.id.fork_widget_day_fill_2, R.id.fork_widget_day_name_2),
+        Triple(R.id.fork_widget_day_track_3, R.id.fork_widget_day_fill_3, R.id.fork_widget_day_name_3),
+        Triple(R.id.fork_widget_day_track_4, R.id.fork_widget_day_fill_4, R.id.fork_widget_day_name_4),
+        Triple(R.id.fork_widget_day_track_5, R.id.fork_widget_day_fill_5, R.id.fork_widget_day_name_5),
+        Triple(R.id.fork_widget_day_track_6, R.id.fork_widget_day_fill_6, R.id.fork_widget_day_name_6),
+    )
 
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
 

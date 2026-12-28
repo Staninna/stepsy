@@ -1,0 +1,418 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ring widget, wide: the ring of fork_widget_ring.xml on the left, the last seven days on the right. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/fork_widget_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/fork_widget_bg"
+        android:tint="@color/fork_widget_dynamic_surface" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:weightSum="100">
+
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="46">
+
+            <ImageView
+                android:id="@+id/fork_widget_ring_track"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:padding="12dp"
+                android:scaleType="fitCenter" />
+
+            <ImageView
+                android:id="@+id/fork_widget_ring_progress"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:padding="12dp"
+                android:scaleType="fitCenter" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/fork_widget_steps"
+                    android:textColor="@color/fork_widget_dynamic_on_surface"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:letterSpacing="-0.02"
+                    android:maxLines="1"
+                    android:textSize="28sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/fork_widget_detail"
+                    android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="54"
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:id="@+id/fork_widget_week_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center_horizontal"
+                android:includeFontPadding="false"
+                android:maxLines="2"
+                android:textColor="@color/fork_widget_dynamic_on_surface"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_0"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_0"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_0"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_1"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_1"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_1"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_2"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_2"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_2"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_3"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_3"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_3"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_4"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_4"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_4"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_5"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_5"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_5"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical">
+
+                    <FrameLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="26dp">
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_track_6"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:paddingHorizontal="1dp"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/fork_widget_dot"
+                            android:tint="@color/fork_widget_dynamic_track" />
+
+                        <ImageView
+                            android:id="@+id/fork_widget_day_fill_6"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:importantForAccessibility="no"
+                            android:scaleType="fitCenter"
+                            android:tint="@color/fork_widget_dynamic_primary" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/fork_widget_day_name_6"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:importantForAccessibility="no"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/fork_widget_paused"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="12dp"
+        android:contentDescription="@string/fork_home_paused"
+        android:src="@drawable/ic_pause"
+        android:tint="@color/fork_widget_dynamic_on_surface_variant"
+        android:visibility="gone" />
+</FrameLayout>

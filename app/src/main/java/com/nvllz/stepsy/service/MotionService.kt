@@ -588,6 +588,7 @@ internal class MotionService : Service() {
                 handleStepUpdate(manualStepCountChange = true)
             }
 
+            updateAllWidgets() // fork: the pause mark
             sendUpdate()
         }
     }
@@ -721,6 +722,7 @@ internal class MotionService : Service() {
 
         mNotificationManager.cancel(pauseNotificationId)
 
+        updateAllWidgets() // fork: the pause mark
         sendUpdate()
         toastOnMain(R.string.step_counting_resumed_auto)
 

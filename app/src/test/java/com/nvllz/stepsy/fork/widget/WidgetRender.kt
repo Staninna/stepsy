@@ -21,11 +21,27 @@ internal object WidgetRender {
 
     fun context(dark: Boolean): Context = ForkWidgetColors.configured(RuntimeEnvironment.getApplication(), dark)
 
-    fun sample(context: Context, steps: Int = 8432, goal: Int = 10_000) = ForkWidgetContent(
+    fun sample(context: Context, steps: Int = 8432, goal: Int = 10_000, paused: Boolean = false) = ForkWidgetContent(
         steps = steps,
         distance = context.getString(R.string.distance_today, steps * 0.000723f, "km"),
         goal = goal,
+        paused = paused,
+        week = listOf(10_400, 3_200, 12_800, 0, 9_100, 11_050, steps).mapIndexed { i, n -> ForkWidgetDay(java.time.LocalDate.of(2026, 12, 6 + i), n, goal) },
     )
+
+    /** The ring at the sizes a launcher gives it: a square, three by two, four by two, five by two and a tall one; then every widget paused. */
+    fun rings(dark: Boolean, base: WidgetConfigValues) {
+        val context = context(dark)
+        val ring = WidgetConfigType.RING
+        write(
+            "ring-sizes", dark, context,
+            listOf(ForkWidgetSize(150f, 190f), ForkWidgetSize(215f, 190f), ForkWidgetSize(290f, 190f), ForkWidgetSize(370f, 190f), ForkWidgetSize(290f, 420f))
+                .map { widget(context, ring, base, size = it) } +
+                widget(context, ring, base.copy(textScale = 150), sample(context, steps = 11_900, paused = true), ForkWidgetSize(290f, 190f)) +
+                widget(context, ring, base, sample(context, goal = 0), ForkWidgetSize(290f, 190f)),
+        )
+        write("paused", dark, context, WidgetConfigType.entries.map { widget(context, it, base, sample(context, paused = true)) })
+    }
 
     /** One widget, applied and laid out at [size], as a View. */
     fun widget(

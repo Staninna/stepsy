@@ -45,4 +45,16 @@
             android:maxLines="1"
             android:textSize="13sp" />
     </LinearLayout>
+
+    <ImageView
+        android:id="@+id/fork_widget_paused"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="10dp"
+        android:layout_marginEnd="10dp"
+        android:contentDescription="@string/fork_home_paused"
+        android:src="@drawable/ic_pause"
+        android:tint="@color/fork_widget_dynamic_on_primary_container"
+        android:visibility="gone" />
 </FrameLayout>
