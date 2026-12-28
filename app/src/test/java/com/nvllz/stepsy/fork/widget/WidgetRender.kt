@@ -108,6 +108,8 @@ internal object WidgetRender {
                 widget(context, WidgetConfigType.ICON, base.copy(textScale = 150, stepCountFormat = com.nvllz.stepsy.ui.widgetconfig.WidgetStepCountFormat.SHORT), sample(context, steps = 12_345)),
                 widget(context, WidgetConfigType.COMPACT, base.copy(showDistance = false, opacity = 60)),
                 widget(context, WidgetConfigType.PLAIN, base.copy(textScale = 70)),
+                // One home screen square.
+                widget(context, WidgetConfigType.COMPACT, base, sample(context, steps = 12_345), size = ForkWidgetSize(60f, 80f)),
             ),
         )
     }

@@ -16,7 +16,7 @@ object TrendsFixtures {
     val first: LocalDate = LocalDate.of(2025, 2, 3)
     val prefs = StatsPrefs(
         firstDow = DayOfWeek.MONDAY, goal = 10_000, datePattern = "dd/MM/yyyy", hourlyOn = true,
-        stepLengthCm = 72f, imperial = false, weightKg = 70,
+        stepLengthCm = 72f, imperial = false, weightKg = 70f,
     )
 
     /** One value per day from [first] to [today]; a missing week in autumn, weekends higher. */

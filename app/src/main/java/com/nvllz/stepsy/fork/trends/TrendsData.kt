@@ -29,10 +29,10 @@ data class StatsPrefs(
     val hourlyOn: Boolean,
     val stepLengthCm: Float,
     val imperial: Boolean,
-    val weightKg: Int,
+    val weightKg: Float,
 ) {
     fun distance(steps: Long): Double = RecordStats.km(steps, stepLengthCm).let { if (imperial) it * MILES_PER_KM else it }
-    fun kcal(steps: Long): Long = (steps * weightKg * 0.0005).toLong()
+    fun kcal(steps: Long): Long = (steps * weightKg.toDouble() * 0.0005).toLong()
 
     companion object {
         const val MILES_PER_KM = 0.621371

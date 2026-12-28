@@ -817,7 +817,7 @@ private fun ChartSection(
             Panel {
                 StepsBarChart(
                     values = report.bars.map { it.avgPerDay },
-                    labels = report.bars.map { it.start.month.getDisplayName(DateTextStyle.NARROW, Locale.getDefault()) },
+                    labels = report.bars.map { Util.romanMonth(it.start.monthValue) },
                     goal = goal, selectedIndex = null, boldIndex = report.barIndexOfToday,
                     onBarClick = {}, revealInstant = true,
                     valueLabel = { Util.formatShortStepsDecimal(it.toLong(), ctx) },
@@ -843,7 +843,7 @@ private fun ChartSection(
                     values = report.bars.map { it.avgPerDay },
                     labels = report.bars.map { bar ->
                         when (report.bucket) {
-                            ReportBucket.MONTH -> bar.start.month.getDisplayName(DateTextStyle.NARROW, Locale.getDefault())
+                            ReportBucket.MONTH -> Util.romanMonth(bar.start.monthValue)
                             ReportBucket.WEEK -> weekLabel(bar.start, bar.end)
                             else -> if (bar.start.dayOfMonth == 1) {
                                 bar.start.dayOfMonth.toString() + " " +

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextPaint
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
 import android.util.TypedValue
@@ -204,8 +205,8 @@ object ForkWidgets {
                 views.setViewVisibility(R.id.fork_widget_detail, visible(values.showDistance))
                 paint.color(R.id.fork_widget_steps, "setTextColor", colors.onPrimaryContainer)
                 paint.color(R.id.fork_widget_detail, "setTextColor", colors.onPrimaryContainer)
-                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, 24f * scale)
-                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, 13f * scale)
+                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, fitSp(context, stepsText, 24f * scale, size.width - 16f, bold = true))
+                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, fitSp(context, content.distance, 13f * scale, size.width - 16f, bold = false))
             }
             WidgetConfigType.PLAIN -> {
                 // Upstream's plural, with the number set large and bold.
@@ -262,6 +263,19 @@ object ForkWidgets {
     }
 
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
+
+    /** [sp], or the largest smaller size at which [text] fits [widthDp] on one line. A compact widget can be one square wide. */
+    internal fun fitSp(context: Context, text: String, sp: Float, widthDp: Float, bold: Boolean): Float {
+        val metrics = context.resources.displayMetrics
+        val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
+            typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+        }
+        // The medium weight of the second line runs a little wider than the normal one measured here.
+        val needed = paint.measureText(text) * if (bold) 1f else 1.04f
+        val room = widthDp * metrics.density
+        return if (needed <= room || needed <= 0f) sp else (sp * room / needed).coerceAtLeast(8f)
+    }
 
     private fun emphasize(text: String, number: String): CharSequence {
         val start = text.indexOf(number)

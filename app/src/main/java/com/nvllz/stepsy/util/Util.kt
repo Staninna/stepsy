@@ -132,6 +132,10 @@ object Util {
 
     internal val GOAL_PRESETS = listOf(0, 5_000, 7_000, 10_000)
 
+    internal val ROMAN_MONTHS = listOf("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
+
+    internal fun romanMonth(month: Int): String = ROMAN_MONTHS[month - 1]
+
     internal fun formatSteps(steps: Int): String = if (steps >= 10_000) {
         NumberFormat.getIntegerInstance().format(steps)
     } else {
@@ -269,7 +273,7 @@ object Util {
         }
     }
 
-    internal fun caloriesFor(steps: Int, weightKg: Int): Int = (steps * weightKg * 0.0005).toInt()
+    internal fun caloriesFor(steps: Int, weightKg: Float): Int = (steps * weightKg * 0.0005).toInt()
 
     fun stepsToDistance(steps: Number): Float =
         distanceFor(steps.toInt(), AppPreferences.stepLength, AppPreferences.unitSystem)

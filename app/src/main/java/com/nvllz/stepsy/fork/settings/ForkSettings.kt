@@ -85,7 +85,7 @@ data class SettingsState(
     val goal: Int = 10_000,
     val imperial: Boolean = false,
     val heightCm: Int = 175,
-    val weightKg: Int = 70,
+    val weightKg: Float = 70f,
     val stepLengthCm: Float = 72.6f,
     val vehicleFilterAvailable: Boolean = false,
     val fullBuild: Boolean = false,
@@ -108,7 +108,7 @@ internal data class MockRequest(val days: Int, val hourly: Boolean, val effort: 
 internal class SettingsActions(
     val setHeight: (cm: Int) -> Unit = {},
     val setStepLength: (cm: Float?) -> Unit = {},
-    val setWeight: (kg: Int) -> Unit = {},
+    val setWeight: (kg: Float) -> Unit = {},
     val setVehicleFilter: (Boolean) -> Unit = {},
     val setHourlyBreakdown: (on: Boolean, clearData: Boolean) -> Unit = { _, _ -> },
     val setUnitSystem: (String) -> Unit = {},
