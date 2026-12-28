@@ -220,6 +220,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- fork: the evening nudge -->
+        <receiver
+            android:name=".fork.nudge.NudgeReceiver"
+            android:exported="false" />
+
         <!-- Widgets -->
         <receiver
             android:name=".ui.WidgetIconProvider"

@@ -12,6 +12,13 @@
     <string name="fork_backup_replace">Replace</string>
     <string name="fork_goals_today">%1$s today</string>
     <string name="fork_goals_none_hint">Pick a preset or set your own number.</string>
+    <string name="fork_nudge">Evening nudge</string>
+    <string name="fork_nudge_summary">One message when today isn\'t heading for your goal, nothing on days that are</string>
+    <string name="fork_nudge_time">Time</string>
+    <!-- "2,100 steps left" -->
+    <string name="fork_nudge_title">%1$s left today</string>
+    <!-- "About 21 minutes of walking" -->
+    <string name="fork_nudge_text">About %1$s of walking gets you to your goal</string>
     <string name="fork_about_tagline">A step counter that works offline</string>
     <string name="fork_about_fork_title">A fork of Stepsy</string>
     <string name="fork_about_fork_body">This version of Stepsy has a new Material 3 Expressive look. Step counting, storage and backups come from the original app by nvllz, and a backup from either app restores in the other.</string>

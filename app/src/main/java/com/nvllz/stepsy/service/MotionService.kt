@@ -199,7 +199,7 @@ internal class MotionService : Service() {
         if (force || currentTime - lastPrefReadTime >= dataStoreWriteInterval) {
             mCachedVehicleFilter = AppPreferences.vehicleFilterEnabled
             mCachedDailyTarget = AppPreferences.dailyGoalTarget
-            mCachedEncouraging = AppPreferences.encouragingNotifications
+            mCachedEncouraging = false // fork: one evening nudge (fork/nudge) in place of the percent reminders
             mCachedHourly = AppPreferences.hourlyBreakdown
             lastPrefReadTime = currentTime
 

@@ -51,6 +51,8 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 pendingIntent
             )
 
+            com.nvllz.stepsy.fork.nudge.EveningNudge.schedule(context) // fork: the evening nudge has to be set again at the same moments
+
             Log.d(TAG, "Scheduled next day change alarm for: $triggerTime")
         }
 
