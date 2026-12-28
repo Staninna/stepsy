@@ -215,7 +215,8 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.intent.action.TIME_CHANGED" />
+                <!-- fork: the string behind Intent.ACTION_TIME_CHANGED, upstream's TIME_CHANGED never arrives -->
+                <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
 

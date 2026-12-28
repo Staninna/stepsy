@@ -118,6 +118,10 @@ internal class MotionService : Service() {
                     && AppPreferences.dailyGoalTarget > 0
                     && mTodaysSteps >= AppPreferences.dailyGoalTarget
 
+            // fork: count on from the saved reading, and open today first when a day passed meanwhile
+            mLastSteps = com.nvllz.stepsy.fork.count.StepReadings.restore(this@MotionService, mCurrentDate, mTodaysSteps, isCountingPaused)
+            if (mLastSteps != -1 && Util.todayDateString() != mCurrentDate) handleStepUpdate()
+
             val sensorManager = getSystemService(SENSOR_SERVICE) as? SensorManager
                 ?: throw IllegalStateException("Could not get sensor service")
 
@@ -143,7 +147,7 @@ internal class MotionService : Service() {
                 }
 
                 sensorManager.registerListener(mListener, mStepSensor, SensorManager.SENSOR_DELAY_UI, 1000000, handler)
-            } else {
+            } else if (!com.nvllz.stepsy.fork.count.StepFeed.start(this@MotionService, handler, ::handleEvent)) { // fork: debug builds take readings over adb
                 stopSelf()
                 return@post
             }
@@ -164,7 +168,7 @@ internal class MotionService : Service() {
 
             refreshCachedSettings()
             val delta = deltaFresh(value)
-            if (mCachedVehicleFilter && activityRecognitionManager.isInVehicle) return
+            if (mCachedVehicleFilter && activityRecognitionManager.isInVehicle) return com.nvllz.stepsy.fork.count.StepReadings.clear(this) // fork: no saved reading from before the ride
 
             mTodaysSteps += delta
             if (delta > 0 && mCachedHourly == true) recordSlot(eventTimestamp, delta)
@@ -221,6 +225,9 @@ internal class MotionService : Service() {
         return delta
     }
 
+    // fork: the sensor's reading, saved with every write of today's count
+    private fun saveReading() = com.nvllz.stepsy.fork.count.StepReadings.save(this, mLastSteps, mCurrentDate, mTodaysSteps, isCountingPaused)
+
     private fun postStepsNotification() {
         val notification = createStepsNotification(mCachedShowProgressbar, mCachedDailyTarget).build()
         startForeground(FOREGROUND_ID, notification)
@@ -255,7 +262,7 @@ internal class MotionService : Service() {
             val isNewDay = existingSteps == 0
 
             mTodaysSteps = existingSteps
-            mLastSteps = -1
+            // fork: the reading stays valid across days, so mLastSteps isn't reset here
 
             if (todayStr > mCurrentDate) {
                 if (isNewDay) {
@@ -274,6 +281,7 @@ internal class MotionService : Service() {
             seedSlots()
             AppPreferences.date = mCurrentDate
             AppPreferences.steps = mTodaysSteps
+            saveReading() // fork: goes with the count
 
             recalcBaseTotal()
             checkMilestones()
@@ -282,6 +290,7 @@ internal class MotionService : Service() {
 
         if (currentTime - lastSharedPrefsWriteTime >= dataStoreWriteInterval && !manualStepCountChange) {
             AppPreferences.steps = mTodaysSteps
+            saveReading() // fork: goes with the count
             lastSharedPrefsWriteTime = currentTime
         }
 
@@ -473,6 +482,7 @@ internal class MotionService : Service() {
                 }
                 ACTION_PAUSE_COUNTING -> {
                     isCountingPaused = true
+                    com.nvllz.stepsy.fork.count.StepReadings.clear(this) // fork: steps from here on don't count, not after a restart either
 
                     val isTimedPause = it.getBooleanExtra("TIMED_PAUSE", false)
                     if (isTimedPause) {
@@ -543,12 +553,13 @@ internal class MotionService : Service() {
                 mTodaysSteps = it.getIntExtra(KEY_STEPS, mTodaysSteps)
                 val dateExtra = it.getStringExtra(KEY_DATE)
                 if (!dateExtra.isNullOrEmpty()) mCurrentDate = dateExtra
-                mLastSteps = -1
+                // fork: the reading stays valid, so mLastSteps isn't reset here. Every visit to the app comes through here.
                 if (it.hasExtra(KEY_STEPS)) {
                     mImportHold = false
                 }
                 AppPreferences.steps = mTodaysSteps
                 AppPreferences.date = mCurrentDate
+                saveReading() // fork: goes with the count
                 if (it.hasExtra(KEY_STEPS)) {
                     seedSlots()
                     mLastNotifiedMilestone = AppPreferences.lastNotifiedMilestone
@@ -570,8 +581,9 @@ internal class MotionService : Service() {
                         .onFailure { Log.w(TAG, "Failed to record hourly adjustment", it) }
                 }
                 mTodaysSteps = newSteps
-                mLastSteps = -1
+                // fork: the reading stays valid, so mLastSteps isn't reset here
                 AppPreferences.steps = mTodaysSteps
+                saveReading() // fork: goes with the count
                 checkMilestones()
                 handleStepUpdate(manualStepCountChange = true)
             }
@@ -815,6 +827,7 @@ internal class MotionService : Service() {
     override fun onDestroy() {
         isRunning = false
         com.nvllz.stepsy.fork.day.ScreenLog.stop(this) // fork: screen use as a sleep signal
+        com.nvllz.stepsy.fork.count.StepFeed.stop(this) // fork: debug builds take readings over adb
         stopTimedPauseMonitoring()
         MidnightResetReceiver.cancelMidnightAlarm(this)
         if (::mListener.isInitialized) mSensorManager?.unregisterListener(mListener)

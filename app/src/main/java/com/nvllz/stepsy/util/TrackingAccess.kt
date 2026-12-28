@@ -19,7 +19,8 @@ internal object TrackingAccess {
     enum class Ask { GRANTED, DENIED, BLOCKED }
 
     fun hasStepSensor(ctx: Context): Boolean =
-        ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_STEP_COUNTER)
+        ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_STEP_COUNTER) ||
+            com.nvllz.stepsy.fork.count.StepFeed.available(ctx) // fork: debug builds take readings over adb
 
     private fun isGranted(ctx: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(ctx, permission) == PackageManager.PERMISSION_GRANTED
