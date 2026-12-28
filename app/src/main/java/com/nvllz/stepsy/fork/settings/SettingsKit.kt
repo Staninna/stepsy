@@ -8,7 +8,9 @@ package com.nvllz.stepsy.fork.settings
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,7 +97,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.common.GroupScope
 import com.nvllz.stepsy.fork.common.ListRow
-import com.nvllz.stepsy.fork.common.groupShape
+import com.nvllz.stepsy.fork.common.pressedGroupShape
+import com.nvllz.stepsy.fork.common.withToggleHaptic
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
@@ -181,11 +184,11 @@ fun GroupScope.link(
     enabled: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {},
     onClick: (() -> Unit)?,
-) = custom { shape ->
+) = pressable { shape, touches ->
     GroupRow(
         shape,
         Modifier.clip(shape).let {
-            if (onClick != null) it.clickable(enabled = enabled, role = Role.Button, onClick = onClick) else it
+            if (onClick != null) it.clickable(touches, LocalIndication.current, enabled, role = Role.Button, onClick = onClick) else it
         },
     ) {
         ListRow(title, Modifier.alpha(if (enabled) 1f else 0.38f), summary = summary, icon = icon, trailing = trailing)
@@ -200,10 +203,10 @@ fun GroupScope.toggle(
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
-) = custom { shape ->
+) = pressable { shape, touches ->
     GroupRow(
         shape,
-        Modifier.clip(shape).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        Modifier.clip(shape).toggleable(checked, touches, LocalIndication.current, enabled, Role.Switch, withToggleHaptic(onCheckedChange)),
     ) {
         ListRow(title, Modifier.alpha(if (enabled) 1f else 0.38f), summary = summary, icon = icon) {
             Spacer(Modifier.width(12.dp))
@@ -292,7 +295,8 @@ fun <T> ChoiceSheetContent(
             items(options.size) { i ->
                 val (value, label) = options[i]
                 val active = value == selected
-                val shape = groupShape(i, options.size)
+                val touches = remember { MutableInteractionSource() }
+                val shape = pressedGroupShape(i, options.size, touches)
                 val color by animateColorAsState(
                     if (active) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                     MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -302,7 +306,7 @@ fun <T> ChoiceSheetContent(
                     shape = shape,
                     color = color,
                     modifier = Modifier.fillMaxWidth().clip(shape)
-                        .selectable(active, role = Role.RadioButton) { onSelect(value) },
+                        .selectable(active, touches, LocalIndication.current, role = Role.RadioButton) { onSelect(value) },
                 ) {
                     Row(Modifier.heightIn(min = 56.dp).padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(

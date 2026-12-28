@@ -10,7 +10,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +47,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.common.ShapeBadge
-import com.nvllz.stepsy.fork.common.groupShape
+import com.nvllz.stepsy.fork.common.pressedGroupShape
 import com.nvllz.stepsy.ui.rememberNotificationAsk
 import com.nvllz.stepsy.ui.rememberStepsAsk
 import com.nvllz.stepsy.util.AppPreferences
@@ -123,12 +125,13 @@ fun SetupGapsCard(gaps: List<SetupGap>, onFix: (SetupGap) -> Unit, onDismiss: (S
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         gaps.forEachIndexed { i, gap ->
-            val shape = groupShape(i, gaps.size)
+            val touches = remember { MutableInteractionSource() }
+            val shape = pressedGroupShape(i, gaps.size, touches)
             Surface(
                 shape = shape,
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                modifier = Modifier.fillMaxWidth().clip(shape).clickable(role = Role.Button) { onFix(gap) },
+                modifier = Modifier.fillMaxWidth().clip(shape).clickable(touches, LocalIndication.current, role = Role.Button) { onFix(gap) },
             ) {
                 Row(
                     Modifier.heightIn(min = 72.dp).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),

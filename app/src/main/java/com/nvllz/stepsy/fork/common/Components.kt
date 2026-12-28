@@ -3,8 +3,13 @@
 package com.nvllz.stepsy.fork.common
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,19 +31,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 
 /** An icon on an Expressive shape (cookie, clover, sunny...). The shape carries the color, the icon sits centered. */
-
 @Composable
 fun ShapeBadge(
     @DrawableRes icon: Int,
@@ -81,39 +90,71 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composa
 fun Group(modifier: Modifier = Modifier, content: GroupScope.() -> Unit) {
     val scope = GroupScope().apply(content)
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        scope.items.forEachIndexed { i, item ->
-            val shape = groupShape(i, scope.items.size)
-            item(shape)
-        }
+        scope.items.forEachIndexed { i, item -> item(i, scope.items.size) }
     }
 }
 
 class GroupScope {
-    internal val items = mutableListOf<@Composable (Shape) -> Unit>()
+    internal val items = mutableListOf<@Composable (index: Int, count: Int) -> Unit>()
 
-    /** A plain row with the group's background and this position's corners. */
-    fun item(onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-        items += { shape ->
-            Surface(
-                shape = shape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth().clip(shape).let { if (onClick != null) it.clickable(onClick = onClick) else it },
-            ) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), content = content)
-            }
+    /** A plain row with the group's background and this position's corners, which round while it is pressed. */
+    fun item(onClick: (() -> Unit)? = null, onClickLabel: String? = null, content: @Composable ColumnScope.() -> Unit) = pressable { shape, touches ->
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().clip(shape).let {
+                if (onClick != null) it.clickable(touches, LocalIndication.current, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick) else it
+            },
+        ) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), content = content)
         }
     }
 
     /** A row whose drawing is fully custom; it gets this position's shape. */
     fun custom(content: @Composable (Shape) -> Unit) {
-        items += content
+        items += { i, count -> content(groupShape(i, count)) }
+    }
+
+    /** A custom row that reacts to touch: hand the interaction source to its clickable, the shape follows it. */
+    fun pressable(content: @Composable (Shape, MutableInteractionSource) -> Unit) {
+        items += { i, count ->
+            val touches = remember { MutableInteractionSource() }
+            content(pressedGroupShape(i, count, touches), touches)
+        }
     }
 }
 
-fun groupShape(index: Int, count: Int, big: Dp = 24.dp, small: Dp = 6.dp): Shape {
-    val top = if (index == 0) big else small
-    val bottom = if (index == count - 1) big else small
+private val GroupBig = 24.dp
+private val GroupSmall = 4.dp
+private val GroupPressed = 16.dp
+
+fun groupShape(index: Int, count: Int): Shape {
+    val top = if (index == 0) GroupBig else GroupSmall
+    val bottom = if (index == count - 1) GroupBig else GroupSmall
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
+}
+
+/** [groupShape] that moves all its corners to one size while [touches] reports a press. */
+@Composable
+fun pressedGroupShape(index: Int, count: Int, touches: InteractionSource): Shape {
+    val pressed by touches.collectIsPressedAsState()
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val top by animateDpAsState(if (pressed) GroupPressed else if (index == 0) GroupBig else GroupSmall, spec, label = "rowTop")
+    val bottom by animateDpAsState(if (pressed) GroupPressed else if (index == count - 1) GroupBig else GroupSmall, spec, label = "rowBottom")
+    // The spring may swing past the small corner.
+    val t = top.coerceAtLeast(0.dp)
+    val b = bottom.coerceAtLeast(0.dp)
+    return RoundedCornerShape(topStart = t, topEnd = t, bottomStart = b, bottomEnd = b)
+}
+
+/** Runs [action] with the short tick of a switch that flips. */
+@Composable
+fun withToggleHaptic(action: (Boolean) -> Unit): (Boolean) -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return { on ->
+        haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+        action(on)
+    }
 }
 
 /** A settings-style row: optional shaped icon, title, summary, trailing content. */

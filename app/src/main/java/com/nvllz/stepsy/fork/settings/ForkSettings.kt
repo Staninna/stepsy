@@ -336,15 +336,9 @@ internal fun SettingsContent(
         SectionTitle(s(R.string.header_general))
         Group {
             link(s(R.string.fork_settings_daily_goal), goalSummary, R.drawable.ic_target, onClick = actions.openDailyGoals)
-            toggle(
+            if (state.fullBuild) toggle( // the build without Google Play services can never turn it on
                 s(R.string.pref_vehicle_filter_title),
-                s(
-                    when {
-                        !state.fullBuild -> R.string.pref_vehicle_filter_summary_foss
-                        !state.vehicleFilterAvailable -> R.string.vehicle_filter_unavailable
-                        else -> R.string.pref_vehicle_filter_summary
-                    },
-                ),
+                s(if (state.vehicleFilterAvailable) R.string.pref_vehicle_filter_summary else R.string.vehicle_filter_unavailable),
                 R.drawable.ic_car,
                 checked = state.vehicleFilterAvailable && state.vehicleFilter,
                 enabled = state.vehicleFilterAvailable,

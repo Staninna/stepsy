@@ -56,6 +56,6 @@ class ThemeScreenshotTest {
         }
     }
 
-    @Test fun themeLight() = compose.snap("theme", dark = false, sample())
-    @Test fun themeDark() = compose.snap("theme", dark = true, sample())
+    @Test fun themeLight() = compose.snap("theme", dark = false, content = sample())
+    @Test fun themeDark() = compose.snap("theme", dark = true, content = sample())
 }

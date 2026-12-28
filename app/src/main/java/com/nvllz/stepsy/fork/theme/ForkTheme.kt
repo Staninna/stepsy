@@ -3,7 +3,6 @@ package com.nvllz.stepsy.fork.theme
 import android.app.Activity
 import android.content.res.Configuration
 import android.os.Build
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
@@ -26,7 +25,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
 import com.nvllz.stepsy.ui.theme.StepsyTheme
@@ -65,7 +63,7 @@ fun ForkTheme(
             MaterialExpressiveTheme(
                 colorScheme = scheme,
                 motionScheme = MotionScheme.expressive(),
-                shapes = ForkShapes,
+                shapes = Shapes(), // Material's own scale; upstream's theme below sets one of its own
                 typography = forkTypography(),
             ) {
                 if (drawBackground) {
@@ -86,14 +84,6 @@ fun ForkTheme(
         }
     }
 }
-
-val ForkShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(36.dp),
-)
 
 /** Baseline type scale with tighter, heavier display sizes for the big step numbers. */
 private fun forkTypography(): Typography {
