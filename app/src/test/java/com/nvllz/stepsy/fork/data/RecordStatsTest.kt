@@ -51,11 +51,11 @@ class RecordStatsTest {
         assertEquals(DayBest(d("2025-12-30"), 30_000), r.bestDay)
     }
 
-    @Test fun topFiveDaysInOrderWithTiesByDate() {
+    @Test fun topDaysInOrderWithTiesByDate() {
         val days = (1..8).map { "2026-02-0$it" to it * 1_000 } + ("2026-01-01" to 8_000)
         val r = compute(days)!!
         assertEquals(
-            listOf(d("2026-01-01"), d("2026-02-08"), d("2026-02-07"), d("2026-02-06"), d("2026-02-05")),
+            listOf(d("2026-01-01"), d("2026-02-08"), d("2026-02-07")),
             r.topDays.map { it.date },
         )
     }

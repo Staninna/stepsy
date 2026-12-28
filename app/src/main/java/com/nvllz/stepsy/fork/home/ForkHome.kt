@@ -49,13 +49,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +69,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.nvllz.stepsy.R
+import com.nvllz.stepsy.fork.records.RecordsHolder
+import com.nvllz.stepsy.fork.records.RecordsTab
+import com.nvllz.stepsy.fork.trends.TrendsHolder
+import com.nvllz.stepsy.fork.trends.TrendsTab
 import com.nvllz.stepsy.ui.AboutActivity
 import com.nvllz.stepsy.ui.DailyGoalsActivity
 import com.nvllz.stepsy.ui.SettingsActivity
@@ -75,6 +82,7 @@ import com.nvllz.stepsy.ui.loadChartLine
 import com.nvllz.stepsy.ui.saveChartLine
 import com.nvllz.stepsy.util.Database
 import com.nvllz.stepsy.util.Util
+import com.nvllz.stepsy.util.WidgetManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -119,6 +127,12 @@ fun ForkHome(
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     var chartLine by remember { mutableStateOf(loadChartLine(ctx)) }
     var version by remember { mutableIntStateOf(0) }
+    var editing by rememberSaveable { mutableStateOf(false) }
+    // The tabs to go back through after opening a day or a period from another tab.
+    var trail by rememberSaveable { mutableStateOf(listOf<HomeTab>()) }
+    val saved = rememberSaveableStateHolder()
+    val trends = rememberSaveable(saver = TrendsHolder.Saver) { TrendsHolder() }
+    val records = remember { RecordsHolder() }
 
     val today = Util.logicalToday()
     val day = if (viewed < 0) today else LocalDate.ofEpochDay(viewed).coerceAtMost(today)
@@ -140,13 +154,41 @@ fun ForkHome(
             }
         }
     }
-    BackHandler(enabled = tab != HomeTab.TODAY) { tab = HomeTab.TODAY }
-    BackHandler(enabled = tab == HomeTab.TODAY && day != today) { viewed = -1L }
+    BackHandler(enabled = trail.isNotEmpty() || tab != HomeTab.TODAY || day != today) {
+        val back = trail.lastOrNull()
+        if (tab == HomeTab.TODAY) viewed = -1L
+        if (back != null || tab != HomeTab.TODAY) tab = back ?: HomeTab.TODAY
+        trail = trail.dropLast(1)
+    }
 
     val state = rememberTodayState(steps, paused, stepsBlocked, day, chartLine, version)
 
+    // The phone says so when the goal falls while you look. The first seconds only catch up.
+    val goalNow by rememberUpdatedState(state.goals.current)
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(2_000)
+            var before = liveSteps
+            snapshotFlow { liveSteps }.collect { now ->
+                if (goalNow in (before + 1)..now) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                before = now
+            }
+        }
+    }
+
     fun selectDay(d: LocalDate) {
         viewed = if (d >= today) -1L else d.toEpochDay()
+    }
+
+    fun goTo(target: HomeTab) {
+        if (tab != target) trail = trail + tab
+        tab = target
+    }
+
+    fun openDay(d: LocalDate) {
+        selectDay(d)
+        goTo(HomeTab.TODAY)
     }
 
     fun saveSteps(n: Int) {
@@ -161,6 +203,7 @@ fun ForkHome(
                     db.addEntry(date, n)
                     val delta = n - previous
                     if (delta != 0 && db.hasSlots(date)) db.addAdjust(date, 24 * 60, delta)
+                    WidgetManager.updateAllWidgets(ctx.applicationContext) // the wide ring shows past days
                 }
                 version++
             }
@@ -183,7 +226,10 @@ fun ForkHome(
 
     HomeScaffold(
         tab = tab,
-        onTab = { tab = it },
+        onTab = {
+            trail = emptyList()
+            tab = it
+        },
         title = when (tab) {
             HomeTab.TODAY -> dayTitle(day, today)
             else -> stringResource(tab.label)
@@ -201,19 +247,38 @@ fun ForkHome(
                     Icon(painterResource(R.drawable.ic_fork_home_calendar), stringResource(R.string.fork_home_pick_day), Modifier.size(24.dp))
                 }
             }
-            HomeMenu(onOpen)
+            HomeMenu(
+                onOpen = onOpen,
+                today = if (tab != HomeTab.TODAY) emptyList() else todayMenu(
+                    counting = !paused,
+                    pausable = day == today,
+                    onTogglePause = onTogglePause,
+                    onPauseOptions = onPauseOptions,
+                    onEdit = { editing = true },
+                ),
+            )
         },
     ) { shown, padding ->
-        when (shown) {
-            HomeTab.TODAY -> TodayScreen(
-                state = state,
-                actions = actions,
-                contentPadding = padding,
-                showCalendar = showCalendar,
-                onCalendarDismiss = { showCalendar = false },
-            )
-            HomeTab.TRENDS -> com.nvllz.stepsy.fork.trends.TrendsTab(Modifier.fillMaxSize(), padding)
-            HomeTab.RECORDS -> com.nvllz.stepsy.fork.records.RecordsTab(Modifier.fillMaxSize(), padding)
+        saved.SaveableStateProvider(shown) {
+            when (shown) {
+                HomeTab.TODAY -> TodayScreen(
+                    state = state,
+                    actions = actions,
+                    contentPadding = padding,
+                    showCalendar = showCalendar,
+                    onCalendarDismiss = { showCalendar = false },
+                    editing = editing,
+                    onEditing = { editing = it },
+                )
+                HomeTab.TRENDS -> TrendsTab(trends, Modifier.fillMaxSize(), padding, ::openDay)
+                HomeTab.RECORDS -> RecordsTab(
+                    records, Modifier.fillMaxSize(), padding, ::openDay,
+                    onOpenPeriod = { kind, date ->
+                        trends.open(kind, date)
+                        goTo(HomeTab.TRENDS)
+                    },
+                )
+            }
         }
     }
 }
@@ -225,9 +290,27 @@ private fun dayTitle(day: LocalDate, today: LocalDate): String = when (day) {
     else -> day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
 }
 
-/** Settings as an icon, the rest of upstream's home menu (daily goal, about) in an overflow menu. */
+private class MenuEntry(@DrawableRes val icon: Int, @StringRes val label: Int, val onClick: () -> Unit)
+
+/** What the Today tab adds to the menu: pausing, for [pausable] today only, and correcting the count. */
+private fun todayMenu(
+    counting: Boolean,
+    pausable: Boolean,
+    onTogglePause: () -> Unit,
+    onPauseOptions: () -> Unit,
+    onEdit: () -> Unit,
+): List<MenuEntry> = buildList {
+    if (pausable) {
+        if (counting) add(MenuEntry(R.drawable.ic_pause, R.string.action_pause, onTogglePause))
+        else add(MenuEntry(R.drawable.ic_play, R.string.action_resume, onTogglePause))
+        if (counting) add(MenuEntry(R.drawable.ic_clock, R.string.fork_home_pause_options, onPauseOptions))
+    }
+    add(MenuEntry(R.drawable.ic_fork_home_edit, R.string.fork_home_edit_steps, onEdit))
+}
+
+/** Settings as an icon. An overflow menu has [today]'s entries and the rest of upstream's home menu (daily goal, about). */
 @Composable
-private fun HomeMenu(onOpen: (Class<out Activity>, Int?) -> Unit) {
+private fun HomeMenu(onOpen: (Class<out Activity>, Int?) -> Unit, today: List<MenuEntry>) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { onOpen(SettingsActivity::class.java, null) }) {
         Icon(painterResource(R.drawable.ic_fork_home_settings), stringResource(R.string.settings), Modifier.size(24.dp))
@@ -237,16 +320,17 @@ private fun HomeMenu(onOpen: (Class<out Activity>, Int?) -> Unit) {
             Icon(painterResource(R.drawable.ic_fork_home_more), stringResource(R.string.fork_home_more), Modifier.size(24.dp))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
-            listOf(
-                Triple(R.drawable.ic_target, R.string.fork_home_daily_goal, DailyGoalsActivity::class.java),
-                Triple(R.drawable.ic_info, R.string.about_stepsy, AboutActivity::class.java),
-            ).forEach { (icon, label, cls) ->
+            val always = listOf(
+                MenuEntry(R.drawable.ic_target, R.string.fork_home_daily_goal) { onOpen(DailyGoalsActivity::class.java, null) },
+                MenuEntry(R.drawable.ic_info, R.string.about_stepsy) { onOpen(AboutActivity::class.java, null) },
+            )
+            (today + always).forEach { entry ->
                 DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
+                    text = { Text(stringResource(entry.label)) },
+                    leadingIcon = { Icon(painterResource(entry.icon), contentDescription = null, modifier = Modifier.size(24.dp)) },
                     onClick = {
                         open = false
-                        onOpen(cls, null)
+                        entry.onClick()
                     },
                 )
             }

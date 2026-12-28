@@ -6,7 +6,6 @@ import com.nvllz.stepsy.fork.data.HourProfile
 import com.nvllz.stepsy.fork.data.InsightSplit
 import com.nvllz.stepsy.fork.data.RecordStats
 import com.nvllz.stepsy.fork.data.TrendStats
-import com.nvllz.stepsy.fork.data.WeekSplit
 import com.nvllz.stepsy.fork.data.DayStarts
 import com.nvllz.stepsy.fork.day.DaySignal
 import com.nvllz.stepsy.fork.day.DayStore
@@ -67,8 +66,6 @@ class TrendsData(
     val hours: HourProfile,
     val distance: Double,
     val kcal: Long,
-    val median: Int? = null,
-    val weekSplit: WeekSplit? = null,
     /** The period's total at the current pace; null unless it is still running. */
     val projection: Long? = null,
     /** When the sleep-based days started; null without any. */
@@ -91,6 +88,8 @@ class TrendsActions(
     val onKind: (ReportKind) -> Unit,
     val onShift: (Int) -> Unit,
     val onCustomRange: (LocalDate, LocalDate) -> Unit,
+    /** Shows one day in full; null where there is no such place. */
+    val onOpenDay: ((LocalDate) -> Unit)? = null,
 )
 
 internal object TrendsLoader {
@@ -124,8 +123,6 @@ internal object TrendsLoader {
             hours = TrendStats.hourProfile(slots),
             distance = prefs.distance(report.totalSteps),
             kcal = prefs.kcal(report.totalSteps),
-            median = TrendStats.median(days),
-            weekSplit = TrendStats.weekSplit(days),
             projection = if (period.kind == ReportKind.CUSTOM) null else TrendStats.projection(days, period.start, period.end, today),
             dayStarts = if (end.isBefore(period.start)) null else dayStarts(app, period.start, end),
         )

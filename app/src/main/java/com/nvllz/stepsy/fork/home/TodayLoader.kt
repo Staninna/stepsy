@@ -14,6 +14,7 @@ import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.TodayStats
 import com.nvllz.stepsy.fork.day.DayDisplay
 import com.nvllz.stepsy.fork.day.DayHours
+import com.nvllz.stepsy.fork.day.DayRule
 import com.nvllz.stepsy.fork.day.GoalHistory
 import com.nvllz.stepsy.fork.day.Pace
 import com.nvllz.stepsy.fork.day.UsualPace
@@ -30,6 +31,7 @@ import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.util.Date
 import java.util.Locale
@@ -42,6 +44,8 @@ private class TodayData(
     val hourly: HourlyDay?,
     /** Today against the same weekday of the last weeks; null for a past day. */
     val pace: Pace?,
+    /** A usual day of this weekday over the chart's hours. */
+    val usual: TodayStats.UsualCurve?,
     /** The goal each day had. */
     val goals: Goals,
     /** The day's hours by the fork's day bounds, when it has them. */
@@ -51,12 +55,20 @@ private class TodayData(
 
 private fun loadTodayData(ctx: Context, day: LocalDate, today: LocalDate, hourlyEnabled: Boolean, goal: Int): TodayData {
     val dayHours = if (hourlyEnabled) DayDisplay.hours(ctx, day, day == today) else null
+    val pace = when {
+        !hourlyEnabled -> null
+        day == today -> UsualPace.load(ctx, today)
+        else -> UsualPace.loadPast(ctx, day)
+    }
+    val zone = ZoneId.systemDefault()
+    val chartStart = dayHours?.let { DayRule.hourStart(it.bounds.startMs, zone) } ?: DayRule.fixedStart(day, AppPreferences.dayStartHour, zone)
     return TodayData(
         day = day,
         totals = stepsByDay(ctx),
         minDate = firstEntryDate(ctx),
         hourly = if (hourlyEnabled && dayHours == null) loadHourlyDay(ctx, day, 0) else null,
-        pace = if (hourlyEnabled && day == today) UsualPace.load(ctx, today) else null,
+        pace = pace?.takeIf { day == today },
+        usual = pace?.curve(chartStart, dayHours?.slots?.size ?: Database.SLOT_COUNT),
         goals = GoalHistory.sync(ctx, goal),
         dayHours = dayHours,
         span = DayDisplay.span(ctx, dayHours),
@@ -139,9 +151,8 @@ internal fun rememberTodayState(
         goalEta = goalEta,
         bestBefore = if (day == today && anyDay != null) TodayStats.bestBefore(anyDay.totals, today) else null,
         usualTime = Util.timeLabel(ctx, nowWallMinute),
-        trend = if (day == today && anyDay != null) TodayStats.averageTrend(anyDay.totals, today) else null,
         hourlyEnabled = hourlyEnabled,
-        hourly = hourly,
+        hourly = hourly?.copy(currentMinute = nowWallMinute % 60, usual = loaded?.usual),
         chartLine = chartLine,
         loading = loaded == null,
     )

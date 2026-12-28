@@ -1,8 +1,12 @@
 package com.nvllz.stepsy.fork.records
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.nvllz.stepsy.fork.LargeText
 import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.RecordStats
 import com.nvllz.stepsy.fork.snap
@@ -34,7 +38,7 @@ class RecordsScreenshotTest {
         return RecordsState(prefs.copy(goal = goal), today, RecordStats.compute(days, hourly, Goals.of(goal), prefs.firstDow, today))
     }
 
-    private fun shot(name: String, dark: Boolean, s: RecordsState?) = compose.snap(name, dark) { RecordsScreen(s, contentPadding = pad) }
+    private fun shot(name: String, dark: Boolean, s: RecordsState?) = compose.snap(name, dark) { RecordsScreen(s, contentPadding = pad, onOpenDay = {}, onOpenPeriod = { _, _ -> }) }
 
     @Test fun typicalLight() = shot("records", false, state())
     @Test fun typicalDark() = shot("records", true, state())
@@ -49,6 +53,17 @@ class RecordsScreenshotTest {
         val days = listOf(today.minusDays(1) to 6_400, today to 3_100)
         shot("records-new-user", false, RecordsState(prefs, today, RecordStats.compute(days, emptyList(), prefs.goals, prefs.firstDow, today)))
     }
+
+    @Test fun aLongWayLight() = shot("records-long-way", false, state(scale = 3))
+
+    @Test fun rtlLight() = compose.snap("records-rtl", false) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { RecordsScreen(state(), contentPadding = pad) }
+    }
+
+    @Test fun largeTextLight() = compose.snap("records-large-text", false) { LargeText { RecordsScreen(state(), contentPadding = pad) } }
+
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun landscapeDark() = shot("records-landscape", true, state())
 
     @Config(qualifiers = "w360dp-h2400dp-xhdpi")
     @Test fun narrowLight() = shot("records-narrow", false, state(scale = 8))

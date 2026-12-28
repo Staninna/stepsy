@@ -62,8 +62,6 @@ object TrendsFixtures {
             hours = TrendStats.hourProfile(slotDays),
             distance = prefs.distance(report.totalSteps),
             kcal = prefs.kcal(report.totalSteps),
-            median = TrendStats.median(days),
-            weekSplit = TrendStats.weekSplit(days),
             projection = if (period.kind == com.nvllz.stepsy.util.ReportKind.CUSTOM) null else TrendStats.projection(days, period.start, period.end, today),
             dayStarts = if (hourly) TrendStats.dayStarts(days.keys.map { 360 + (it.toEpochDay() % 5).toInt() * 45 }) else null,
         )
@@ -72,5 +70,5 @@ object TrendsFixtures {
     fun state(period: ReportPeriod, data: TrendsData? = data(period), firstDate: LocalDate? = first) =
         TrendsState(prefs, firstDate, today, period, data)
 
-    val noActions = TrendsActions({}, {}, { _, _ -> })
+    val noActions = TrendsActions({}, {}, { _, _ -> }, {})
 }

@@ -8,18 +8,6 @@ import java.time.LocalDate
 class MoreStatsTest {
     private val mon = LocalDate.of(2026, 12, 7)
 
-    @Test fun medianOfOddAndEvenCounts() {
-        assertEquals(500, TrendStats.median(mapOf(mon to 100, mon.plusDays(1) to 500, mon.plusDays(2) to 9_000)))
-        assertEquals(300, TrendStats.median(mapOf(mon to 100, mon.plusDays(1) to 500)))
-        assertNull(TrendStats.median(mapOf(mon to -1)))
-    }
-
-    @Test fun weekSplitNeedsBothKinds() {
-        val days = mapOf(mon to 8_000, mon.plusDays(1) to 6_000, mon.plusDays(5) to 3_000, mon.plusDays(6) to 5_000)
-        assertEquals(WeekSplit(7_000, 4_000), TrendStats.weekSplit(days))
-        assertNull(TrendStats.weekSplit(mapOf(mon to 8_000)))
-    }
-
     @Test fun projectionUsesCompleteDaysAndTodayAtLeastAverage() {
         val today = mon.plusDays(2)
         val days = mapOf(mon to 6_000, mon.plusDays(1) to 4_000, today to 1_000)
@@ -43,6 +31,12 @@ class MoreStatsTest {
         assertNull(TodayStats.goalEta(3_000, listOf(usual), 12 * 60, 20_000))
         assertNull(TodayStats.goalEta(6_000, listOf(usual), 12 * 60, 6_000))
         assertNull(TodayStats.goalEta(3_000, emptyList(), 12 * 60, 6_000))
+    }
+
+    @Test fun walkingTimeRoundsUp() {
+        assertEquals(24, TodayStats.walkMinutes(2_380))
+        assertEquals(1, TodayStats.walkMinutes(3))
+        assertEquals(0, TodayStats.walkMinutes(0))
     }
 
     @Test fun bestBeforeIgnoresToday() {

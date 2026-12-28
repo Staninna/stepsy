@@ -8,8 +8,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.nvllz.stepsy.fork.LargeText
 import com.nvllz.stepsy.fork.snap
 import com.nvllz.stepsy.fork.trends.TrendsFixtures.noActions
 import com.nvllz.stepsy.fork.trends.TrendsFixtures.prefs
@@ -67,6 +71,22 @@ class TrendsScreenshotTest {
         val p = year()
         shot("trends-big", false, state(p, TrendsFixtures.data(p, TrendsFixtures.series(scale = 40))))
     }
+
+    @Test fun hoursLight() = hours("trends-month-hours", false)
+    @Test fun hoursDark() = hours("trends-month-hours", true)
+
+    private fun hours(name: String, dark: Boolean) = compose.snap(name, dark, before = {
+        compose.onNodeWithText("Hours").performClick()
+    }) { TrendsScreen(state(month()), noActions, contentPadding = pad) }
+
+    @Test fun selectedDayLight() = compose.snap("trends-week-selected", false, before = {
+        compose.onNodeWithContentDescription("Mon, Mar 9", substring = true).performClick()
+    }) { TrendsScreen(state(week()), noActions, contentPadding = pad) }
+
+    @Test fun largeTextLight() = compose.snap("trends-large-text", false) { LargeText { TrendsScreen(state(month()), noActions, contentPadding = pad) } }
+
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun landscapeDark() = shot("trends-landscape", true, state(week()))
 
     @Config(qualifiers = "w360dp-h2400dp-xhdpi")
     @Test fun narrowLight() {

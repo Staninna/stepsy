@@ -12,11 +12,16 @@ data class HourlyData(
     val firstHour: Int,
     /** The running hour when the day is today. */
     val currentSlot: Int? = null,
+    /** How far the running hour is, 0 to 60. */
+    val currentMinute: Int = 60,
+    /** The running total of a usual day of this weekday over the same hours; null without such a day. */
+    val usual: TodayStats.UsualCurve? = null,
 ) {
     override fun equals(other: Any?) = other is HourlyData && slots.contentEquals(other.slots) &&
-        firstHour == other.firstHour && currentSlot == other.currentSlot
+        firstHour == other.firstHour && currentSlot == other.currentSlot && currentMinute == other.currentMinute &&
+        usual == other.usual
 
-    override fun hashCode() = (slots.contentHashCode() * 31 + firstHour) * 31 + (currentSlot ?: -1)
+    override fun hashCode() = listOf(slots.contentHashCode(), firstHour, currentSlot, currentMinute, usual).hashCode()
 }
 
 /** Everything the Today tab shows, for one viewed day. */
@@ -52,17 +57,18 @@ data class TodayState(
     val goalEta: String? = null,
     /** The best total of any earlier day; today only. */
     val bestBefore: Int? = null,
-    /** 7-day against 30-day average; today only. */
-    val trend: TodayStats.Trend? = null,
     /** False when the user turned the hourly breakdown off in settings. */
     val hourlyEnabled: Boolean = true,
     /** Null when the day has no hourly data. */
     val hourly: HourlyData? = null,
-    val chartLine: Boolean = false,
+    val chartLine: Boolean = true,
     val loading: Boolean = false,
 ) {
     val isToday: Boolean get() = day == today
     val reached: Boolean get() = goal > 0 && steps >= goal
+
+    /** Today went past every day before it. */
+    val newBest: Boolean get() = isToday && bestBefore != null && steps > bestBefore
 }
 
 /** What the Today tab can ask for. */

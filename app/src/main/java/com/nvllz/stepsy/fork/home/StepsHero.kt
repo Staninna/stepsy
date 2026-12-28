@@ -3,6 +3,7 @@
 package com.nvllz.stepsy.fork.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.Canvas
@@ -29,6 +30,7 @@ import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,35 +41,46 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import com.nvllz.stepsy.R
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
 /** Swipe distance that moves the hero to the next or previous day. */
 private val SwipeThreshold = 72.dp
 
+/** How much of the finger's way the ring follows when there is no day on that side. */
+private const val EDGE_PULL = 0.25f
+
 /**
  * The day's steps inside a large wavy progress ring toward the goal, on an Expressive shape. When
  * the goal is reached the shape morphs from a circle into a cookie and the colors move to tertiary.
- * Tapping the number edits it; a horizontal swipe moves a day back or forward ([onSwipe] gets -1/+1).
+ * Tapping the number edits it. The ring follows a horizontal drag; let go past the threshold and it
+ * moves a day back or forward ([onSwipe] gets -1/+1), otherwise it springs back.
  */
 @Composable
 internal fun StepsHero(
     steps: Int,
     goal: Int,
     paused: Boolean,
+    newBest: Boolean,
     onEdit: () -> Unit,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
     onSwipe: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -94,32 +107,49 @@ internal fun StepsHero(
 
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val swipe by rememberUpdatedState(onSwipe)
+    val back by rememberUpdatedState(canGoBack)
+    val forward by rememberUpdatedState(canGoForward)
     val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
-    val percent = if (goal > 0) (steps.toLong() * 100 / goal).toInt() else 0
-    val description = stringResource(R.string.fork_home_hero_description, numbers.format(steps), percent)
+    val scope = rememberCoroutineScope()
+    val offset = remember { Animatable(0f) }
+    val settle = motion.defaultSpatialSpec<Float>()
 
     Box(
         modifier
-            .widthIn(max = 320.dp)
+            .widthIn(max = 264.dp)
             .fillMaxWidth()
             .aspectRatio(1f)
             .pointerInput(rtl) {
                 var dragged = 0f
+                // Dragging toward the start brings the next day in from the end.
+                fun direction() = if ((dragged < 0) != rtl) 1 else -1
+                fun open() = if (direction() > 0) forward else back
+                fun settleFrom(start: Float) {
+                    scope.launch {
+                        offset.snapTo(start)
+                        offset.animateTo(0f, settle)
+                    }
+                }
                 detectHorizontalDragGestures(
                     onDragStart = { dragged = 0f },
+                    onDragCancel = { settleFrom(offset.value) },
                     onDragEnd = {
-                        val forward = if (rtl) dragged > threshold else dragged < -threshold
-                        val back = if (rtl) dragged < -threshold else dragged > threshold
-                        when {
-                            forward -> swipe(1)
-                            back -> swipe(-1)
+                        if (kotlin.math.abs(dragged) > threshold && open()) {
+                            swipe(direction())
+                            // The other day comes in from the side it lives on.
+                            settleFrom(if (dragged < 0) threshold else -threshold)
+                        } else {
+                            settleFrom(offset.value)
                         }
                     },
                 ) { change, amount ->
                     change.consume()
                     dragged += amount
+                    val to = if (open()) dragged else dragged * EDGE_PULL
+                    scope.launch { offset.snapTo(to) }
                 }
-            },
+            }
+            .graphicsLayer { translationX = offset.value },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
@@ -131,44 +161,61 @@ internal fun StepsHero(
             }
         }
         if (goal > 0) {
-            val strokePx = with(LocalDensity.current) { 14.dp.toPx() }
+            val strokePx = with(LocalDensity.current) { 12.dp.toPx() }
             val stroke = remember(strokePx) { Stroke(width = strokePx, cap = StrokeCap.Round) }
             CircularWavyProgressIndicator(
                 progress = { progress },
-                modifier = Modifier.fillMaxWidth(0.78f).aspectRatio(1f),
+                modifier = Modifier.fillMaxWidth(0.8f).aspectRatio(1f).clearAndSetSemantics {},
                 color = ring,
                 trackColor = ring.copy(alpha = 0.16f),
                 stroke = stroke,
                 trackStroke = stroke,
                 amplitude = { p -> if (paused) 0f else WavyProgressIndicatorDefaults.indicatorAmplitude(p) },
-                wavelength = 44.dp,
+                wavelength = 40.dp,
             )
         }
+        val label = when {
+            paused -> stringResource(R.string.fork_home_paused)
+            newBest -> stringResource(R.string.fork_home_best_new)
+            reached -> stringResource(R.string.fork_home_goal_reached)
+            else -> null
+        }
+        val percent = if (goal > 0) (steps.toLong() * 100 / goal).toInt() else 0
+        val description = if (goal > 0) stringResource(R.string.fork_home_hero_description, numbers.format(steps), percent)
+        else numbers.format(steps) + " " + pluralStringResource(R.plurals.steps_word, steps)
+        val edit = stringResource(R.string.fork_home_edit_steps)
         Column(
             Modifier
                 .fillMaxWidth(0.62f)
                 .clip(MaterialTheme.shapes.large)
-                .clickable(onClick = onEdit)
-                .semantics { contentDescription = description }
+                .clickable(onClickLabel = edit, role = Role.Button, onClick = onEdit)
+                .clearAndSetSemantics { contentDescription = listOfNotNull(description, label).joinToString(", ") }
                 .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            when {
-                paused -> HeroLabel(R.drawable.ic_pause, stringResource(R.string.fork_home_paused), colors.secondary)
-                reached -> HeroLabel(R.drawable.ic_star_filled, stringResource(R.string.fork_home_goal_reached), colors.tertiary)
+            if (label != null) {
+                HeroLabel(
+                    when {
+                        paused -> R.drawable.ic_pause
+                        newBest -> R.drawable.ic_trophy
+                        else -> R.drawable.ic_star_filled
+                    },
+                    label,
+                    if (paused) colors.secondary else ring,
+                )
             }
             Text(
                 numbers.format(shown),
-                style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.displayLargeEmphasized.copy(fontFeatureSettings = "tnum"),
                 color = ink,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
-                autoSize = TextAutoSize.StepBased(minFontSize = 32.sp, maxFontSize = 72.sp, stepSize = 2.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 57.sp, stepSize = 1.sp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
                 when {
-                    goal <= 0 -> androidx.compose.ui.res.pluralStringResource(R.plurals.steps_word, steps)
+                    goal <= 0 -> pluralStringResource(R.plurals.steps_word, steps)
                     else -> {
                         val laps = com.nvllz.stepsy.ui.components.goalMultiplier(steps, goal)
                         if (laps != null) stringResource(R.string.fork_home_goal_of_laps, numbers.format(goal), laps)
@@ -178,6 +225,7 @@ internal fun StepsHero(
                 style = MaterialTheme.typography.titleMedium,
                 color = if (reached) colors.onTertiaryContainer else colors.onSurfaceVariant,
                 maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 16.sp),
             )
         }
     }
@@ -192,7 +240,10 @@ private fun HeroLabel(icon: Int, text: String, color: androidx.compose.ui.graphi
     ) {
         Icon(painterResource(icon), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1)
+        Text(
+            text, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp),
+        )
     }
 }
 

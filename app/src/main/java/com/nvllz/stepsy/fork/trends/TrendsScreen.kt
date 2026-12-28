@@ -7,6 +7,7 @@ package com.nvllz.stepsy.fork.trends
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,7 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,8 +61,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -77,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
 import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.common.Group
+import com.nvllz.stepsy.fork.common.HeroStats
 import com.nvllz.stepsy.fork.common.ListRow
 import com.nvllz.stepsy.fork.common.SectionTitle
 import com.nvllz.stepsy.fork.common.ShapeBadge
@@ -90,6 +95,7 @@ import com.nvllz.stepsy.util.ReportBucket
 import com.nvllz.stepsy.util.ReportKind
 import com.nvllz.stepsy.util.ReportPeriod
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.format.TextStyle
 import kotlin.math.roundToInt
 
@@ -166,7 +172,7 @@ fun TrendsScreen(
                     }.using(SizeTransform(clip = false))
                 },
                 label = "trendsPeriod",
-            ) { d -> PeriodContent(d, state) }
+            ) { d -> PeriodContent(d, state, actions.onOpenDay) }
         }
     }
 
@@ -221,23 +227,7 @@ private fun PeriodBar(
         ReportKind.CUSTOM to stringResource(R.string.goal_preset_custom),
     )
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            kinds.forEachIndexed { i, (kind, label) ->
-                val checked = period.kind == kind
-                ToggleButton(
-                    checked = checked,
-                    onCheckedChange = { onKind(kind) },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        kinds.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                ) {
-                    Text(label, maxLines = 1, softWrap = false)
-                }
-            }
-        }
+        Choices(kinds.map { it.second }, selected = kinds.indexOfFirst { it.first == period.kind }, onSelect = { onKind(kinds[it].first) })
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             FilledTonalIconButton(onClick = { onShift(-1) }, enabled = canPrev, modifier = Modifier.size(48.dp)) {
@@ -268,6 +258,34 @@ private fun PeriodBar(
     }
 }
 
+/** Connected buttons to pick one of [labels]. */
+@Composable
+private fun Choices(
+    labels: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    unchecked: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        labels.forEachIndexed { i, label ->
+            ToggleButton(
+                checked = i == selected,
+                onCheckedChange = { onSelect(i) },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                colors = ToggleButtonDefaults.colors(containerColor = unchecked),
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    labels.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+            ) {
+                Text(label, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp))
+            }
+        }
+    }
+}
+
 private fun periodTitle(p: ReportPeriod, dates: StatsDates): String = when (p.kind) {
     ReportKind.MONTH -> dates.monthYear(p.start)
     ReportKind.YEAR -> p.start.year.toString()
@@ -278,50 +296,21 @@ private fun periodTitle(p: ReportPeriod, dates: StatsDates): String = when (p.ki
 private fun periodSubtitle(p: ReportPeriod): String? =
     if (p.kind == ReportKind.CUSTOM) pluralStringResource(R.plurals.days_with_count, p.days, p.days) else null
 
+/** The period in three blocks: the total, one chart, and the rhythm behind it, with what stood out in between. */
 @Composable
-private fun PeriodContent(d: TrendsData, state: TrendsState) {
-    val prefs = state.prefs
-    val report = d.report
+private fun PeriodContent(d: TrendsData, state: TrendsState, onOpenDay: ((LocalDate) -> Unit)?) {
     Column(Modifier.fillMaxWidth()) {
-        if (report.isEmpty) {
+        if (d.report.isEmpty) {
             EmptyCard(stringResource(R.string.reports_empty_period), R.drawable.ic_steps, Modifier.padding(16.dp))
             return@Column
         }
-        HeroCard(d, prefs)
-        val insights = if (d.singleDay) d.split.rest.filterNot { it is Insight.GoalDays } else d.split.rest
-        if (insights.isNotEmpty()) {
-            SectionTitle(stringResource(R.string.fork_trends_insights))
-            InsightGroup(insights, d, state)
-        }
+        HeroCard(d, state.prefs)
         if (!d.singleDay) {
             Spacer(Modifier.height(16.dp))
-            ChartCard(d, state)
+            if (d.period.kind == ReportKind.MONTH) MonthCard(d, state, onOpenDay) else ChartCard(d, state, onOpenDay)
         }
-        if (d.period.kind == ReportKind.MONTH) {
-            Spacer(Modifier.height(16.dp))
-            StatsCard(title = stringResource(R.string.fork_trends_calendar)) {
-                HeatCalendar(
-                    start = d.period.start, end = d.period.end, days = d.days, goals = prefs.goals,
-                    today = state.today, firstDow = prefs.firstDow, weekdayLetters = weekdayNames(TextStyle.NARROW),
-                )
-            }
-        }
-        SectionTitle(stringResource(R.string.fork_trends_stats))
-        StatsGroup(d, state)
-        val weekdaysWithData = d.weekdays.count { it >= 0 }
-        if (d.period.kind != ReportKind.WEEK && !d.singleDay && weekdaysWithData >= 3) {
-            Spacer(Modifier.height(16.dp))
-            WeekdayCard(d, prefs.firstDow)
-        }
-        val parts = d.parts
-        if (parts != null && !d.singleDay && (prefs.hourlyOn || parts.included > 0)) {
-            Spacer(Modifier.height(16.dp))
-            TimeOfDayCard(parts)
-        }
-        if (!d.hours.isEmpty) {
-            Spacer(Modifier.height(16.dp))
-            HoursCard(d)
-        }
+        Highlights(d, state, onOpenDay)
+        RhythmCard(d, state.prefs)
     }
 }
 
@@ -330,14 +319,11 @@ internal fun StatsCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
-    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
     Surface(
-        modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = shape,
+        modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(Modifier.padding(20.dp)) {
@@ -374,7 +360,7 @@ private fun HeroCard(d: TrendsData, prefs: StatsPrefs) {
                 )
                 Text(
                     StatsFormat.int(total),
-                    style = MaterialTheme.typography.displayLarge,
+                    style = MaterialTheme.typography.displayLargeEmphasized,
                     maxLines = 1,
                     autoSize = TextAutoSize.StepBased(minFontSize = 32.sp, maxFontSize = 72.sp),
                 )
@@ -382,7 +368,16 @@ private fun HeroCard(d: TrendsData, prefs: StatsPrefs) {
                     pluralStringResource(R.plurals.steps_word, total.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                DeltaChip(d, Modifier.padding(top = 12.dp))
+                FlowRow(
+                    Modifier.padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    DeltaChip(d)
+                    d.projection?.let {
+                        TrendChip(stringResource(R.string.fork_trends_projection, StatsFormat.int(it)), R.drawable.ic_progress, cs.surfaceContainerLowest, cs.onSurface)
+                    }
+                }
                 if (!d.singleDay && report.loggedDays < report.expectedDays) {
                     Text(
                         stringResource(R.string.reports_days_logged, report.loggedDays, report.expectedDays),
@@ -391,34 +386,21 @@ private fun HeroCard(d: TrendsData, prefs: StatsPrefs) {
                     )
                 }
                 Spacer(Modifier.height(20.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroStat(StatsFormat.int(report.avgPerDay), stringResource(R.string.fork_trends_per_day), Modifier.weight(1f))
-                    HeroStat(
-                        StatsFormat.decimal(d.distance) + " " + stringResource(if (prefs.imperial) R.string.unit_mi else R.string.unit_km),
-                        stringResource(R.string.fork_trends_distance), Modifier.weight(1f),
-                    )
-                    HeroStat(stringResource(R.string.fork_trends_kcal, StatsFormat.compact(d.kcal)), stringResource(R.string.fork_trends_energy), Modifier.weight(1f))
-                }
+                HeroStats(
+                    listOf(
+                        StatsFormat.int(report.avgPerDay) to stringResource(R.string.fork_trends_per_day),
+                        StatsFormat.decimal(d.distance) + " " + stringResource(if (prefs.imperial) R.string.unit_mi else R.string.unit_km) to
+                            stringResource(R.string.fork_trends_distance),
+                        stringResource(R.string.fork_trends_kcal, StatsFormat.compact(d.kcal)) to stringResource(R.string.fork_trends_energy),
+                    ),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HeroStat(value: String, label: String, modifier: Modifier = Modifier) {
-    Surface(modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.6f)) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(
-                value, style = MaterialTheme.typography.titleMedium, maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp),
-            )
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun DeltaChip(d: TrendsData, modifier: Modifier = Modifier) {
+private fun DeltaChip(d: TrendsData) {
     val cs = MaterialTheme.colorScheme
     val delta = d.split.delta
     val same = d.split.same
@@ -438,7 +420,12 @@ private fun DeltaChip(d: TrendsData, modifier: Modifier = Modifier) {
         )
         else -> return
     }
-    Surface(modifier, shape = CircleShape, color = colors.first, contentColor = colors.second) {
+    TrendChip(text, icon, colors.first, colors.second)
+}
+
+@Composable
+private fun TrendChip(text: String, @DrawableRes icon: Int, container: Color, content: Color) {
+    Surface(shape = CircleShape, color = container, contentColor = content) {
         Row(Modifier.padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(icon), null, Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
@@ -468,26 +455,56 @@ private fun lookOf(i: Insight): InsightLook = when (i) {
     else -> InsightLook(R.drawable.ic_target, MaterialShapes.Circle, 2)
 }
 
+/** What stood out, then the best day and the goal. How often the goal was reached has its own row, so upstream's line about it stays out. */
 @Composable
-private fun InsightGroup(insights: List<Insight>, d: TrendsData, state: TrendsState) {
+private fun Highlights(d: TrendsData, state: TrendsState, onOpenDay: ((LocalDate) -> Unit)?) {
     val cs = MaterialTheme.colorScheme
+    val report = d.report
     val dates = rememberStatsDates(state.prefs.datePattern, state.today)
-    val texts = insights.map { insightText(it, dates) }
+    val best = report.bestDay.takeUnless { d.singleDay }
+    val insights = d.split.rest.filterNot { it is Insight.GoalDays }
+    // The best day's own row says it ranks among the best ever, instead of a second row about the same day.
+    val bestRank = insights.filterIsInstance<Insight.TopDay>().firstOrNull { it.date == best?.first }
+    val rows = (insights - setOfNotNull(bestRank)).map { it to insightText(it, dates) }
+    val bestSummary = bestRank?.let { insightText(it, dates) } ?: best?.let { dates.withWeekday(it.first) }
+    val open = stringResource(R.string.fork_trends_open_day)
+    if (rows.isEmpty() && best == null && report.goal <= 0) return
+
+    SectionTitle(stringResource(R.string.fork_trends_insights))
     Group {
-        insights.forEachIndexed { idx, ins ->
-            val look = lookOf(ins)
+        rows.forEach { (insight, text) ->
+            val look = lookOf(insight)
             val (bg, fg) = when (look.tone) {
                 0 -> cs.primaryContainer to cs.onPrimaryContainer
                 1 -> cs.tertiaryContainer to cs.onTertiaryContainer
                 else -> cs.secondaryContainer to cs.onSecondaryContainer
             }
-            item {
+            val day = (insight as? Insight.TopDay)?.date
+            item(onClick = if (day != null && onOpenDay != null) ({ onOpenDay(day) }) else null, onClickLabel = open) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ShapeBadge(look.icon, polygon = look.polygon, container = bg, content = fg, size = 44.dp)
                     Spacer(Modifier.width(16.dp))
-                    Text(texts[idx], style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                 }
             }
+        }
+        best?.let { (date, steps) ->
+            item(onClick = onOpenDay?.let { { it(date) } }, onClickLabel = open) {
+                ListRow(stringResource(R.string.reports_stat_best_day), summary = bestSummary, icon = R.drawable.ic_star) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(StatsFormat.int(steps), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+        if (report.goal > 0) item {
+            val days = stringResource(R.string.fork_trends_goal_days_summary, report.goalDays, report.loggedDays)
+            val run = report.longestGoalRun
+            ListRow(
+                stringResource(R.string.records_goal_reached),
+                summary = if (run < 2) days
+                else stringResource(R.string.fork_trends_goal_run, days, pluralStringResource(R.plurals.days_with_count, run, run)),
+                icon = R.drawable.ic_target,
+            ) { PercentRing(TrendStats.goalHitRate(report.goalDays, report.loggedDays)) }
         }
     }
 }
@@ -530,15 +547,31 @@ private fun weekdayNames(style: TextStyle): List<String> {
     return remember(style, locale) { DayOfWeek.entries.map { it.getDisplayName(style, locale) } }
 }
 
+/** The month's chart is its calendar. */
 @Composable
-private fun ChartCard(d: TrendsData, state: TrendsState) {
+private fun MonthCard(d: TrendsData, state: TrendsState, onOpenDay: ((LocalDate) -> Unit)?) {
+    val dates = rememberStatsDates(state.prefs.datePattern, state.today)
+    StatsCard(
+        title = stringResource(R.string.reports_daily_steps),
+        subtitle = if (onOpenDay != null) stringResource(R.string.fork_trends_tap_day) else null,
+    ) {
+        HeatCalendar(
+            start = d.period.start, end = d.period.end, days = d.days, goals = state.prefs.goals,
+            today = state.today, firstDow = state.prefs.firstDow, weekdayLetters = weekdayNames(TextStyle.NARROW),
+            dayName = dates::withWeekday, onDay = onOpenDay,
+        )
+    }
+}
+
+@Composable
+private fun ChartCard(d: TrendsData, state: TrendsState, onOpenDay: ((LocalDate) -> Unit)?) {
     val report = d.report
     val dates = rememberStatsDates(state.prefs.datePattern, state.today)
     val shortDays = weekdayNames(TextStyle.SHORT)
     val narrowMonths = remember(LocalConfiguration.current.locales[0]) {
         java.time.Month.entries.map { it.getDisplayName(TextStyle.NARROW, java.util.Locale.getDefault()) }
     }
-    var selected by remember(d.period) { mutableIntStateOf(-1) }
+    var selected by rememberSaveable(d.period.start.toString(), d.period.end.toString()) { mutableIntStateOf(-1) }
     val labels = report.bars.map { bar ->
         when (report.bucket) {
             ReportBucket.DAY -> if (d.period.kind == ReportKind.WEEK) shortDays[bar.start.dayOfWeek.value - 1] else bar.start.dayOfMonth.toString()
@@ -546,23 +579,23 @@ private fun ChartCard(d: TrendsData, state: TrendsState) {
             ReportBucket.MONTH -> narrowMonths[bar.start.monthValue - 1]
         }
     }
-    val title = stringResource(
-        when (report.bucket) {
-            ReportBucket.DAY -> R.string.reports_daily_steps
-            ReportBucket.WEEK -> R.string.reports_by_week
-            ReportBucket.MONTH -> R.string.reports_by_month
-        },
-    )
-    val bar = report.bars.getOrNull(selected)
-    val caption = when {
-        bar == null -> stringResource(R.string.fork_trends_tap_bar)
-        report.bucket == ReportBucket.DAY -> stringResource(
+    val texts = report.bars.map { bar ->
+        if (report.bucket == ReportBucket.DAY) stringResource(
             R.string.fork_trends_bar_day, dates.withWeekday(bar.start),
             pluralStringResource(R.plurals.steps_formatted, bar.steps.toInt(), StatsFormat.int(bar.steps)),
         )
-        else -> stringResource(R.string.fork_trends_bar_range, dates.range(bar.start, bar.end), StatsFormat.int(bar.avgPerDay))
+        else stringResource(R.string.fork_trends_bar_range, dates.range(bar.start, bar.end), StatsFormat.int(bar.avgPerDay))
     }
-    StatsCard(title = title, subtitle = caption) {
+    StatsCard(
+        title = stringResource(
+            when (report.bucket) {
+                ReportBucket.DAY -> R.string.reports_daily_steps
+                ReportBucket.WEEK -> R.string.reports_by_week
+                ReportBucket.MONTH -> R.string.reports_by_month
+            },
+        ),
+        subtitle = texts.getOrNull(selected) ?: stringResource(R.string.fork_trends_tap_bar),
+    ) {
         BarChart(
             values = report.bars.map { if (it.loggedDays == 0) -1L else it.avgPerDay.toLong() },
             labels = labels,
@@ -570,87 +603,13 @@ private fun ChartCard(d: TrendsData, state: TrendsState) {
             selected = selected.takeIf { it >= 0 },
             emphasized = report.barIndexOfToday,
             showValues = report.bars.size <= 7,
-            description = title,
+            chartHeight = 200.dp,
+            descriptions = texts,
             onSelect = { i -> selected = if (selected == i) -1 else i },
         )
-    }
-}
-
-@Composable
-private fun StatsGroup(d: TrendsData, state: TrendsState) {
-    val report = d.report
-    val dates = rememberStatsDates(state.prefs.datePattern, state.today)
-    val ctx = LocalContext.current
-    Group {
-        report.bestDay?.let { (date, steps) ->
-            item {
-                ListRow(
-                    stringResource(R.string.reports_stat_best_day),
-                    summary = dates.withWeekday(date),
-                    icon = R.drawable.ic_star,
-                ) { Text(StatsFormat.int(steps), style = MaterialTheme.typography.titleLarge) }
-            }
-        }
-        if (report.goal > 0) {
-            val rate = TrendStats.goalHitRate(report.goalDays, report.loggedDays)
-            item {
-                ListRow(
-                    stringResource(R.string.records_goal_reached),
-                    summary = stringResource(R.string.fork_trends_goal_days_summary, report.goalDays, report.loggedDays),
-                    icon = R.drawable.ic_target,
-                ) { PercentRing(rate) }
-            }
-            if (report.longestGoalRun >= 2) {
-                item {
-                    ListRow(stringResource(R.string.reports_stat_goal_run), icon = R.drawable.ic_fork_stats_bolt) {
-                        Text(
-                            pluralStringResource(R.plurals.days_with_count, report.longestGoalRun, report.longestGoalRun),
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                    }
-                }
-            }
-        }
-        if (!d.singleDay) {
-            d.median?.let { m ->
-                item {
-                    ListRow(
-                        stringResource(R.string.fork_trends_median),
-                        summary = stringResource(R.string.fork_trends_median_summary),
-                        icon = R.drawable.ic_chart_bar,
-                    ) { Text(StatsFormat.int(m), style = MaterialTheme.typography.titleLarge) }
-                }
-            }
-            d.weekSplit?.let { w ->
-                item {
-                    ListRow(
-                        stringResource(R.string.fork_trends_week_split),
-                        summary = stringResource(R.string.fork_trends_week_split_summary, StatsFormat.int(w.weekday), StatsFormat.int(w.weekend)),
-                        icon = R.drawable.ic_firstday,
-                    )
-                }
-            }
-        }
-        d.projection?.let { p ->
-            item {
-                ListRow(
-                    stringResource(R.string.fork_trends_projection),
-                    summary = stringResource(R.string.fork_trends_projection_summary),
-                    icon = R.drawable.ic_progress,
-                ) { Text(StatsFormat.int(p), style = MaterialTheme.typography.titleLarge) }
-            }
-        }
-        d.dayStarts?.let { ds ->
-            item {
-                ListRow(
-                    stringResource(R.string.fork_trends_day_starts),
-                    summary = if (ds.days >= 2) stringResource(
-                        R.string.fork_trends_day_starts_summary,
-                        Util.timeLabel(ctx, ds.earliest), Util.timeLabel(ctx, ds.latest), ds.days,
-                    ) else null,
-                    icon = R.drawable.ic_clock,
-                ) { Text(Util.timeLabel(ctx, ds.average), style = MaterialTheme.typography.titleLarge) }
-            }
+        val day = report.bars.getOrNull(selected)?.takeIf { report.bucket == ReportBucket.DAY && it.loggedDays > 0 }?.start
+        if (onOpenDay != null) AnimatedVisibility(day != null, Modifier.align(Alignment.End)) {
+            TextButton(onClick = { day?.let(onOpenDay) }) { Text(stringResource(R.string.fork_trends_open_day)) }
         }
     }
 }
@@ -658,79 +617,95 @@ private fun StatsGroup(d: TrendsData, state: TrendsState) {
 /** A wavy progress ring with the percentage in the middle. */
 @Composable
 internal fun PercentRing(percent: Int, modifier: Modifier = Modifier) {
-    Box(modifier.size(56.dp), contentAlignment = Alignment.Center) {
-        CircularWavyProgressIndicator(progress = { percent / 100f }, modifier = Modifier.size(56.dp))
+    val size = 56.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        CircularWavyProgressIndicator(progress = { percent / 100f }, modifier = Modifier.size(size))
         Text(StatsFormat.percent(percent / 100.0), style = MaterialTheme.typography.labelMedium)
     }
 }
 
+/** When you walk: by weekday or by hour, one at a time. A week has no weekday averages, so only its hours. */
 @Composable
-private fun WeekdayCard(d: TrendsData, firstDow: DayOfWeek) {
-    val locale = LocalConfiguration.current.locales[0]
+private fun RhythmCard(d: TrendsData, prefs: StatsPrefs) {
+    val weekdays = d.period.kind != ReportKind.WEEK && d.weekdays.count { it >= 0 } >= 3
+    val hours = !d.hours.isEmpty || !d.singleDay && d.parts != null && (prefs.hourlyOn || d.parts.included > 0)
+    if (!weekdays && !hours) return
+    var byHour by rememberSaveable { mutableStateOf(false) }
+    val showHours = hours && (byHour || !weekdays)
     val best = TrendStats.bestWeekday(d.weekdays)
-    val values = TrendStats.fromFirstDay(d.weekdays.map { it.toLong() }, firstDow)
-    val labels = TrendStats.fromFirstDay(weekdayNames(TextStyle.SHORT), firstDow)
-    val highlight = best?.let { (it - (firstDow.value - 1) + 7) % 7 }
+    Spacer(Modifier.height(16.dp))
     StatsCard(
-        title = stringResource(R.string.fork_trends_best_weekday),
-        subtitle = best?.let { stringResource(R.string.fork_trends_best_weekday_summary, DayOfWeek.of(it + 1).getDisplayName(TextStyle.FULL, locale)) },
+        title = stringResource(R.string.fork_trends_rhythm),
+        subtitle = if (showHours) d.parts?.takeIf(::hasRhythm)?.let { rhythmHeadline(it) } else best?.let {
+            stringResource(R.string.fork_trends_best_weekday_summary, DayOfWeek.of(it + 1).getDisplayName(TextStyle.FULL, LocalConfiguration.current.locales[0]))
+        },
     ) {
-        BarChart(values, labels, goal = d.report.goal, highlight = highlight, showValues = true, chartHeight = 128.dp)
+        if (weekdays && hours) {
+            Choices(
+                listOf(stringResource(R.string.fork_trends_weekdays), stringResource(R.string.fork_trends_hours)),
+                selected = if (showHours) 1 else 0,
+                onSelect = { byHour = it == 1 },
+                unchecked = MaterialTheme.colorScheme.surfaceContainerHighest,
+            )
+            Spacer(Modifier.height(20.dp))
+        }
+        if (showHours) HoursOfDay(d) else Weekdays(d, prefs.firstDow, best)
     }
 }
 
 @Composable
-private fun TimeOfDayCard(parts: DayPartStats) {
-    val cs = MaterialTheme.colorScheme
-    var help by remember { mutableStateOf(false) }
-    val enough = parts.included >= 3 && parts.included * 2 >= parts.rowsInRange
-    val shares = TrendStats.shares(parts.steps)
-    // Upstream stores night, morning, afternoon, evening; show the day in walking order.
-    val list = listOf(
-        DayPart(shares[1], stringResource(R.string.reports_part_morning), R.drawable.ic_morning, cs.primary, cs.onPrimary),
-        DayPart(shares[2], stringResource(R.string.reports_part_afternoon), R.drawable.ic_afternoon, cs.tertiary, cs.onTertiary),
-        DayPart(shares[3], stringResource(R.string.reports_part_evening), R.drawable.ic_evening, cs.secondary, cs.onSecondary),
-        DayPart(shares[0], stringResource(R.string.reports_part_night), R.drawable.ic_night, cs.tertiaryContainer, cs.onTertiaryContainer),
+private fun Weekdays(d: TrendsData, firstDow: DayOfWeek, best: Int?) {
+    val averages = TrendStats.fromFirstDay(d.weekdays.map { it.toLong() }, firstDow)
+    val names = TrendStats.fromFirstDay(weekdayNames(TextStyle.FULL), firstDow)
+    BarChart(
+        averages, TrendStats.fromFirstDay(weekdayNames(TextStyle.SHORT), firstDow),
+        goal = d.report.goal,
+        highlight = best?.let { (it - (firstDow.value - 1) + 7) % 7 },
+        showValues = true,
+        chartHeight = 128.dp,
+        descriptions = averages.mapIndexed { i, v -> stringResource(R.string.fork_trends_bar_range, names[i], StatsFormat.int(maxOf(v, 0))) },
     )
-    val headline = if (enough) rhythmHeadline(parts) else null
-    val coverage = if (parts.included < parts.rowsInRange) stringResource(R.string.reports_hourly_coverage, parts.included, parts.rowsInRange) else null
-    StatsCard(
-        title = stringResource(R.string.reports_time_of_day),
-        subtitle = headline,
-        onClick = if (parts.included < parts.rowsInRange) ({ help = true }) else null,
-    ) {
-        if (enough) {
-            SegmentedBar(list)
-            Spacer(Modifier.height(20.dp))
-            DayPartLegend(list, percent = { StatsFormat.percent(it.toDouble()) })
-        } else {
-            Text(stringResource(R.string.reports_rhythm_not_enough), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-        }
-        if (coverage != null) {
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_info), null, Modifier.size(16.dp), tint = cs.onSurfaceVariant)
-                Spacer(Modifier.width(8.dp))
-                Text(coverage, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            }
-        }
-    }
-    if (help) {
-        AlertDialog(
-            onDismissRequest = { help = false },
-            confirmButton = { TextButton(onClick = { help = false }) { Text(stringResource(android.R.string.ok)) } },
-            title = { Text(stringResource(R.string.reports_time_of_day)) },
-            text = {
-                Text(
-                    if (parts.included == 0) stringResource(
-                        R.string.hourly_average_empty_message,
-                        pluralStringResource(R.plurals.days_with_count, parts.rowsInRange, parts.rowsInRange),
-                    ) else stringResource(R.string.hourly_average_message, parts.included, parts.rowsInRange),
-                )
-            },
-        )
-    }
 }
+
+@Composable
+private fun HoursOfDay(d: TrendsData) {
+    val cs = MaterialTheme.colorScheme
+    val is24 = rememberIs24Hour()
+    val ctx = LocalContext.current
+    val hours = d.hours
+    if (hours.isEmpty) {
+        Text(stringResource(R.string.reports_rhythm_not_enough), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+    } else {
+        HourStrip(hours.totals, hours.peakHour, is24)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val peak = hours.peakHour
+            StatValue(
+                if (peak == null) "–" else "${StatsFormat.hour(peak, is24)}–${StatsFormat.hour(peak + 1, is24)}",
+                stringResource(R.string.fork_trends_peak_hour),
+                Modifier.weight(1f),
+            )
+            StatValue(
+                StatsFormat.decimal(hours.activeHoursPerDay.toDouble()),
+                stringResource(R.string.fork_trends_active_hours),
+                Modifier.weight(1f),
+            )
+            d.dayStarts?.let { StatValue(Util.timeLabel(ctx, it.average), stringResource(R.string.fork_trends_day_starts), Modifier.weight(1f)) }
+        }
+    }
+    val notes = listOfNotNull(
+        d.dayStarts?.takeIf { it.days >= 2 }?.let {
+            stringResource(R.string.fork_trends_day_starts_summary, Util.timeLabel(ctx, it.earliest), Util.timeLabel(ctx, it.latest), it.days)
+        },
+        if (hours.isEmpty) null else stringResource(R.string.fork_trends_active_hours_summary, StatsFormat.int(TrendStats.ACTIVE_HOUR_STEPS)),
+        d.parts?.takeIf { it.included < it.rowsInRange }?.let { stringResource(R.string.reports_hourly_coverage, it.included, it.rowsInRange) },
+    )
+    if (notes.isNotEmpty()) Spacer(Modifier.height(12.dp))
+    notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+}
+
+/** Enough days with hours to say when you walk. */
+private fun hasRhythm(parts: DayPartStats) = parts.included >= 3 && parts.included * 2 >= parts.rowsInRange
 
 @Composable
 private fun rhythmHeadline(stats: DayPartStats): String {
@@ -744,35 +719,4 @@ private fun rhythmHeadline(stats: DayPartStats): String {
             else -> R.string.reports_rhythm_evening
         },
     )
-}
-
-@Composable
-private fun HoursCard(d: TrendsData) {
-    val is24 = rememberIs24Hour()
-    val hours = d.hours
-    StatsCard(title = stringResource(R.string.fork_trends_hours)) {
-        HourStrip(hours.totals, hours.peakHour, is24)
-        Spacer(Modifier.height(16.dp))
-        Row {
-            val peak = hours.peakHour
-            StatValue(
-                if (peak == null) "–" else "${StatsFormat.hour(peak, is24)}–${StatsFormat.hour(peak + 1, is24)}",
-                stringResource(R.string.fork_trends_peak_hour),
-                Modifier.weight(1f),
-                emphasis = true,
-            )
-            StatValue(
-                StatsFormat.decimal(hours.activeHoursPerDay.toDouble()),
-                stringResource(R.string.fork_trends_active_hours),
-                Modifier.weight(1f),
-                emphasis = true,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.fork_trends_active_hours_summary, StatsFormat.int(TrendStats.ACTIVE_HOUR_STEPS)),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }

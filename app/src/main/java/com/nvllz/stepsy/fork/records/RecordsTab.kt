@@ -2,9 +2,11 @@ package com.nvllz.stepsy.fork.records
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -19,21 +21,35 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.theme.ForkTheme
 import com.nvllz.stepsy.fork.trends.StatsScaffold
+import com.nvllz.stepsy.util.ReportKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+/** The loaded records. The home keeps one next to its tabs, so coming back to them shows them at once. */
+@Stable
+internal class RecordsHolder {
+    var state by mutableStateOf<RecordsState?>(null)
+}
 
 /**
  * The Records tab of the fork's home (replaces upstream's Achievements screen, without badges).
- * Loads its own data from the app context. [contentPadding] carries the insets and the bottom
- * toolbar height.
+ * Loads its own data from the app context into [holder]. [contentPadding] carries the insets and
+ * the bottom toolbar height. [onOpenDay] and [onOpenPeriod] show the day or the period behind a
+ * record; without them nothing here can be tapped.
  */
 @Composable
-fun RecordsTab(modifier: Modifier = Modifier, contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues()) {
+internal fun RecordsTab(
+    holder: RecordsHolder,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    onOpenDay: ((LocalDate) -> Unit)? = null,
+    onOpenPeriod: ((ReportKind, LocalDate) -> Unit)? = null,
+) {
     val app = LocalContext.current.applicationContext
     var refresh by remember { mutableIntStateOf(0) }
-    var state by remember { mutableStateOf<RecordsState?>(null) }
     LaunchedEffect(refresh) {
-        state = runCatching { withContext(Dispatchers.IO) { RecordsLoader.load(app) } }.getOrElse { state }
+        runCatching { withContext(Dispatchers.IO) { RecordsLoader.load(app) } }.onSuccess { holder.state = it }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -45,7 +61,7 @@ fun RecordsTab(modifier: Modifier = Modifier, contentPadding: androidx.compose.f
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    RecordsScreen(state, modifier, contentPadding)
+    RecordsScreen(holder.state, modifier, contentPadding, onOpenDay, onOpenPeriod)
 }
 
 /**
@@ -56,7 +72,7 @@ fun showRecordsScreen(activity: ComponentActivity): Boolean {
     activity.setContent {
         ForkTheme {
             StatsScaffold(stringResource(R.string.personal_records), onBack = { activity.onBackPressedDispatcher.onBackPressed() }) { padding ->
-                RecordsTab(contentPadding = padding)
+                RecordsTab(remember { RecordsHolder() }, contentPadding = padding)
             }
         }
     }

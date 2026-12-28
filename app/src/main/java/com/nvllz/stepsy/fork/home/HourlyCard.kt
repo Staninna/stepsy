@@ -56,9 +56,12 @@ import com.nvllz.stepsy.R
 import com.nvllz.stepsy.util.Util
 import java.text.NumberFormat
 
+private val ChartHeight = 132.dp
+
 /**
- * The day's steps per hour: rounded bars (the running hour in tertiary) or a cumulative line, with
- * a connected toggle between the two. Tapping an hour shows its value.
+ * The day's steps per hour: a cumulative line in front of a usual day of this weekday, or rounded
+ * bars (the running hour in tertiary), with a connected toggle between the two. [caption] is what
+ * the chart says; tapping an hour shows its value in that place.
  */
 @Composable
 internal fun HourlyCard(
@@ -66,6 +69,7 @@ internal fun HourlyCard(
     loading: Boolean,
     line: Boolean,
     goal: Int,
+    caption: String?,
     onLine: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -74,8 +78,8 @@ internal fun HourlyCard(
     val numbers = remember { NumberFormat.getIntegerInstance() }
     fun hourLabel(slot: Int) = Util.timeLabel(ctx, ((hourly?.firstHour ?: 0) + slot) * 60)
 
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(R.string.chart_view_hourly),
@@ -91,11 +95,13 @@ internal fun HourlyCard(
                     if (line) stringResource(R.string.fork_home_hourly_total, numbers.format(hourly.slots.take(slot + 1).sum()), hourLabel(slot + 1))
                     else stringResource(R.string.fork_home_hourly_selected, hourLabel(slot), hourLabel(slot + 1), numbers.format(hourly.slots[slot]))
                 }
+                caption != null -> caption
                 line -> stringResource(R.string.fork_home_hourly_hint_line)
                 else -> stringResource(R.string.fork_home_hourly_hint)
             }
             if (info != null) {
-                AnimatedContent(info, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "hourlyInfo") { text ->
+                val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+                AnimatedContent(info, transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) }, label = "hourlyInfo") { text ->
                     Text(
                         text,
                         style = MaterialTheme.typography.bodyMedium,
@@ -104,8 +110,8 @@ internal fun HourlyCard(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(148.dp), contentAlignment = Alignment.Center) {
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth().height(ChartHeight), contentAlignment = Alignment.Center) {
                 when {
                     loading -> LoadingIndicator(Modifier.size(48.dp))
                     hourly == null -> Text(
@@ -118,15 +124,17 @@ internal fun HourlyCard(
                         line = line,
                         goal = goal,
                         selected = selected,
+                        description = stringResource(R.string.fork_home_chart_description, info ?: ""),
                         onSelect = { selected = if (selected == it) null else it },
                     )
                 }
             }
             if (hourly != null && !loading) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    // A quarter of the chart each, whatever number of hours the day has.
                     for (k in 0 until 4) {
                         Text(
-                            hourLabel(k * 6),
+                            Util.timeLabel(ctx, hourly.firstHour * 60 + k * hourly.slots.size * 15),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.weight(1f),
@@ -148,31 +156,32 @@ private fun ChartModeToggle(line: Boolean, onLine: (Boolean) -> Unit) {
             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         ToggleButton(
-            checked = !line,
-            onCheckedChange = { onLine(false) },
-            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-            colors = toggleColors,
-            modifier = Modifier.semantics { contentDescription = bars },
-        ) {
-            Icon(painterResource(R.drawable.ic_chart_bar), contentDescription = null, modifier = Modifier.size(20.dp))
-        }
-        ToggleButton(
             checked = line,
             onCheckedChange = { onLine(true) },
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
             colors = toggleColors,
             modifier = Modifier.semantics { contentDescription = lineLabel },
         ) {
             Icon(painterResource(R.drawable.ic_chart_line), contentDescription = null, modifier = Modifier.size(20.dp))
         }
+        ToggleButton(
+            checked = !line,
+            onCheckedChange = { onLine(false) },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            colors = toggleColors,
+            modifier = Modifier.semantics { contentDescription = bars },
+        ) {
+            Icon(painterResource(R.drawable.ic_chart_bar), contentDescription = null, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
 @Composable
-private fun HourlyChart(hourly: HourlyData, line: Boolean, goal: Int, selected: Int?, onSelect: (Int) -> Unit) {
+private fun HourlyChart(hourly: HourlyData, line: Boolean, goal: Int, selected: Int?, description: String, onSelect: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { reveal.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 200f)) }
+    val rise = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) { reveal.animateTo(1f, rise) }
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val slots = hourly.slots
     val count = slots.size
@@ -181,8 +190,9 @@ private fun HourlyChart(hourly: HourlyData, line: Boolean, goal: Int, selected: 
     Canvas(
         Modifier
             .fillMaxWidth()
-            .height(148.dp)
-            .pointerInput(count, rtl) {
+            .height(ChartHeight)
+            .semantics { contentDescription = description }
+            .pointerInput(count, rtl, lastSlot) {
                 detectTapGestures { pos ->
                     val x = if (rtl) size.width - pos.x else pos.x
                     val slot = (x / size.width * count).toInt().coerceIn(0, count - 1)
@@ -217,32 +227,69 @@ private fun HourlyChart(hourly: HourlyData, line: Boolean, goal: Int, selected: 
         } else {
             val cumulative = IntArray(count + 1).also { for (i in 0 until count) it[i + 1] = it[i] + slots[i] }
             val total = cumulative[lastSlot + 1]
-            val max = maxOf(total, goal).coerceAtLeast(1) * 1.08f
-            fun yOf(v: Int) = size.height - size.height * v / max * reveal.value
+            val usual = hourly.usual?.takeIf { it.average.size == count + 1 }
+            val max = maxOf(total.toFloat(), goal.toFloat(), usual?.high?.last() ?: 0f).coerceAtLeast(1f) * 1.08f
+            fun yOf(v: Float) = size.height - size.height * v / max * reveal.value
+            /** A running total with one value per whole hour, from hour [from] to [to]. */
+            fun path(values: FloatArray, from: Float, to: Float) = Path().apply {
+                fun at(x: Float): Float {
+                    val i = x.toInt().coerceIn(0, values.lastIndex)
+                    val next = values[minOf(i + 1, values.lastIndex)]
+                    return values[i] + (next - values[i]) * (x - i)
+                }
+                moveTo(xOf(from), yOf(at(from)))
+                for (i in from.toInt() + 1 until kotlin.math.ceil(to).toInt()) lineTo(xOf(i.toFloat()), yOf(values[i]))
+                lineTo(xOf(to), yOf(at(to)))
+            }
+            // Where the day is: inside the running hour, or at its end for a past day.
+            val now = if (hourly.currentSlot == null) count.toFloat() else hourly.currentSlot + hourly.currentMinute / 60f
+            if (usual != null) {
+                val band = path(usual.high, 0f, count.toFloat()).apply {
+                    for (i in count downTo 0) lineTo(xOf(i.toFloat()), yOf(usual.low[i]))
+                    close()
+                }
+                drawPath(band, colors.tertiary.copy(alpha = 0.16f))
+                val width = 2.dp.toPx()
+                drawPath(
+                    path(usual.average, 0f, now), colors.tertiary.copy(alpha = 0.7f),
+                    style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round),
+                )
+                if (now < count) {
+                    drawPath(
+                        path(usual.average, now, count.toFloat()), colors.tertiary.copy(alpha = 0.7f),
+                        style = Stroke(
+                            width, cap = StrokeCap.Round, join = StrokeJoin.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())),
+                        ),
+                    )
+                }
+            }
             if (goal > 0) {
-                val y = yOf(goal)
+                val y = yOf(goal.toFloat())
                 drawLine(
-                    colors.outline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f * density,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f * density, 6f * density)),
+                    colors.outline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx())),
                 )
             }
-            val path = Path().apply {
-                moveTo(xOf(0f), yOf(0))
-                for (i in 1..lastSlot + 1) lineTo(xOf(i.toFloat()), yOf(cumulative[i]))
+            // Whole hours up to the running one, then the steps so far at the minute it is.
+            val own = Path().apply {
+                moveTo(xOf(0f), yOf(0f))
+                for (i in 1..lastSlot) lineTo(xOf(i.toFloat()), yOf(cumulative[i].toFloat()))
+                lineTo(xOf(now), yOf(total.toFloat()))
             }
             val area = Path().apply {
-                addPath(path)
-                lineTo(xOf((lastSlot + 1).toFloat()), size.height)
+                addPath(own)
+                lineTo(xOf(now), size.height)
                 lineTo(xOf(0f), size.height)
                 close()
             }
             drawPath(area, colors.primary.copy(alpha = 0.14f))
-            drawPath(path, colors.primary, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(own, colors.primary, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             val dot = selected?.coerceAtMost(lastSlot) ?: hourly.currentSlot
             if (dot != null) {
-                val center = Offset(xOf(dot + 1f), yOf(cumulative[dot + 1]))
+                val center = Offset(xOf(minOf(dot + 1f, now)), yOf(cumulative[dot + 1].toFloat()))
                 drawCircle(colors.surfaceContainer, radius = 7.dp.toPx(), center = center)
-                drawCircle(if (selected != null) colors.primary else colors.tertiary, radius = 5.dp.toPx(), center = center)
+                drawCircle(colors.primary, radius = 5.dp.toPx(), center = center)
             }
         }
     }

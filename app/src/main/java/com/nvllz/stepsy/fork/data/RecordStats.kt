@@ -51,7 +51,7 @@ data class Route(val key: String, val km: Double)
 data class Journey(val done: Int, val next: Route?)
 
 object RecordStats {
-    const val TOP_DAYS = 5
+    const val TOP_DAYS = 3
     const val MARATHON_KM = 42.195
     const val EARTH_KM = 40_075.0
 

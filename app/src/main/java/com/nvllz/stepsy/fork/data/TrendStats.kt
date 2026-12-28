@@ -21,9 +21,6 @@ class HourProfile(
     val isEmpty: Boolean get() = days == 0
 }
 
-/** Average steps on weekdays (Monday to Friday) and on weekends. */
-data class WeekSplit(val weekday: Int, val weekend: Int)
-
 /** When days started, as minutes after midnight: the average, earliest and latest, over [days] days. */
 data class DayStarts(val average: Int, val earliest: Int, val latest: Int, val days: Int)
 
@@ -93,28 +90,6 @@ object TrendStats {
         val ref = if (goal > 0) goal else best
         if (ref <= 0) return 0f
         return (steps.toFloat() / ref).coerceIn(0f, 1f)
-    }
-
-    /** Shares of each part of [steps] that sum to 1, all zero when there are no steps. */
-    fun shares(steps: LongArray): FloatArray {
-        val total = steps.sum()
-        return FloatArray(steps.size) { if (total == 0L) 0f else steps[it].toFloat() / total }
-    }
-
-    /** The middle of the logged days (steps >= 0), averaging the two middle ones for an even count. */
-    fun median(days: Map<LocalDate, Int>): Int? {
-        val sorted = days.values.filter { it >= 0 }.sorted()
-        if (sorted.isEmpty()) return null
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else ((sorted[mid - 1].toLong() + sorted[mid]) / 2).toInt()
-    }
-
-    /** Weekday against weekend averages over logged days; null unless both have a day. */
-    fun weekSplit(days: Map<LocalDate, Int>): WeekSplit? {
-        val (weekend, weekday) = days.filter { it.value >= 0 }.entries
-            .partition { it.key.dayOfWeek == DayOfWeek.SATURDAY || it.key.dayOfWeek == DayOfWeek.SUNDAY }
-        if (weekend.isEmpty() || weekday.isEmpty()) return null
-        return WeekSplit(weekday.map { it.value }.average().roundToInt(), weekend.map { it.value }.average().roundToInt())
     }
 
     /**

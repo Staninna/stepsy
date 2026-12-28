@@ -2,26 +2,24 @@
 
 package com.nvllz.stepsy.fork.trends
 
-import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,11 +36,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -72,7 +71,8 @@ fun BarChart(
     emphasized: Int? = null,
     showValues: Boolean = false,
     chartHeight: Dp = 168.dp,
-    description: String? = null,
+    /** What each bar says to a screen reader. */
+    descriptions: List<String> = emptyList(),
     labelBackground: Color = MaterialTheme.colorScheme.surfaceContainer,
     onSelect: ((Int) -> Unit)? = null,
 ) {
@@ -87,70 +87,76 @@ fun BarChart(
     val maxValue = maxOf(values.maxOrNull() ?: 0L, if (goal > 0) goal.toLong() else 0L, 1L)
 
     Column(modifier) {
-        Canvas(
-            Modifier.fillMaxWidth().height(chartHeight)
-                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)
-                .then(
-                    if (onSelect != null) Modifier.pointerInput(n, rtl) {
-                        detectTapGestures { o ->
-                            val slot = size.width.toFloat() / n
-                            val i = (o.x / slot).toInt().coerceIn(0, n - 1)
-                            onSelect(if (rtl) n - 1 - i else i)
-                        }
-                    } else Modifier,
-                ),
-        ) {
-            val top = if (showValues) 18.dp.toPx() else 10.dp.toPx()
-            val h = size.height - top
-            val slot = size.width / n
-            val barW = minOf(slot * 0.62f, 40.dp.toPx())
-            val minBar = 6.dp.toPx()
-            if (goal > 0) {
-                val y = size.height - h * goal / maxValue
-                drawLine(
-                    cs.tertiary, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                )
-            }
-            val tops = FloatArray(values.size)
-            values.forEachIndexed { idx, v ->
-                val i = if (rtl) n - 1 - idx else idx
-                val cx = slot * (i + 0.5f)
-                if (v < 0) {
-                    drawCircle(cs.outlineVariant, radius = 3.dp.toPx(), center = Offset(cx, size.height - 3.dp.toPx()))
-                    return@forEachIndexed
+        Box(Modifier.fillMaxWidth().height(chartHeight)) {
+            Canvas(Modifier.matchParentSize()) {
+                val top = if (showValues) 18.dp.toPx() else 10.dp.toPx()
+                val h = size.height - top
+                val slot = size.width / n
+                val barW = minOf(slot * 0.62f, 40.dp.toPx())
+                val minBar = 6.dp.toPx()
+                if (goal > 0) {
+                    val y = size.height - h * goal / maxValue
+                    drawLine(
+                        cs.tertiary, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+                    )
                 }
-                val bh = if (v == 0L) minBar / 2 else maxOf(minBar, h * v / maxValue) * reveal.value
-                tops[idx] = size.height - bh
-                val color = when {
-                    idx == selected || idx == highlight -> cs.tertiary
-                    goal <= 0 || v >= goal -> cs.primary
-                    else -> cs.primary.copy(alpha = 0.42f)
+                val tops = FloatArray(values.size)
+                values.forEachIndexed { idx, v ->
+                    val i = if (rtl) n - 1 - idx else idx
+                    val cx = slot * (i + 0.5f)
+                    if (v < 0) {
+                        drawCircle(cs.outlineVariant, radius = 3.dp.toPx(), center = Offset(cx, size.height - 3.dp.toPx()))
+                        return@forEachIndexed
+                    }
+                    val bh = if (v == 0L) minBar / 2 else maxOf(minBar, h * v / maxValue) * reveal.value
+                    tops[idx] = size.height - bh
+                    val color = when {
+                        idx == selected || idx == highlight -> cs.tertiary
+                        goal <= 0 || v >= goal -> cs.primary
+                        else -> cs.primary.copy(alpha = 0.42f)
+                    }
+                    drawRoundRect(
+                        color,
+                        topLeft = Offset(cx - barW / 2, size.height - bh),
+                        size = Size(barW, bh),
+                        cornerRadius = CornerRadius(minOf(barW / 2, bh / 2)),
+                    )
                 }
-                drawRoundRect(
-                    color,
-                    topLeft = Offset(cx - barW / 2, size.height - bh),
-                    size = Size(barW, bh),
-                    cornerRadius = CornerRadius(minOf(barW / 2, bh / 2)),
-                )
+                if (showValues) values.forEachIndexed { idx, v ->
+                    if (v <= 0) return@forEachIndexed
+                    val i = if (rtl) n - 1 - idx else idx
+                    val cx = slot * (i + 0.5f)
+                    val t = measurer.measure(StatsFormat.compact(v), valueStyle)
+                    val pad = 3.dp.toPx()
+                    val tl = Offset(cx - t.size.width / 2f, tops[idx] - t.size.height - 3.dp.toPx())
+                    drawRoundRect(
+                        labelBackground, topLeft = Offset(tl.x - pad, tl.y),
+                        size = Size(t.size.width + 2 * pad, t.size.height.toFloat()), cornerRadius = CornerRadius(t.size.height / 2f),
+                    )
+                    drawText(t, topLeft = tl)
+                }
             }
-            if (showValues) values.forEachIndexed { idx, v ->
-                if (v <= 0) return@forEachIndexed
-                val i = if (rtl) n - 1 - idx else idx
-                val cx = slot * (i + 0.5f)
-                val t = measurer.measure(StatsFormat.compact(v), valueStyle)
-                val pad = 3.dp.toPx()
-                val tl = Offset(cx - t.size.width / 2f, tops[idx] - t.size.height - 3.dp.toPx())
-                drawRoundRect(
-                    labelBackground, topLeft = Offset(tl.x - pad, tl.y),
-                    size = Size(t.size.width + 2 * pad, t.size.height.toFloat()), cornerRadius = CornerRadius(t.size.height / 2f),
-                )
-                drawText(t, topLeft = tl)
+            // One target per bar, so a finger and a screen reader both find it.
+            Row(Modifier.matchParentSize()) {
+                values.indices.forEach { i ->
+                    Box(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .then(
+                                if (onSelect == null) Modifier
+                                else Modifier.clickable(interactionSource = null, indication = null, role = Role.Button) { onSelect(i) },
+                            )
+                            .semantics {
+                                descriptions.getOrNull(i)?.let { contentDescription = it }
+                                if (onSelect != null) this.selected = i == selected
+                            },
+                    )
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
         val every = if (labels.size > 12) 2 else 1
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             labels.forEachIndexed { i, l ->
                 Text(
                     if (i % every == 0) l else "",
@@ -182,7 +188,7 @@ fun BarChart(
 
 /**
  * A month as a calendar heatmap. Goal days take the cookie shape in primary; other days get
- * tonal circles by how close they came.
+ * tonal circles by how close they came. [onDay] opens a day that has steps on record.
  */
 @Composable
 fun HeatCalendar(
@@ -193,7 +199,10 @@ fun HeatCalendar(
     today: LocalDate,
     firstDow: DayOfWeek,
     weekdayLetters: List<String>,
+    /** A day in words, for screen readers. */
+    dayName: (LocalDate) -> String,
     modifier: Modifier = Modifier,
+    onDay: ((LocalDate) -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val best = days.values.maxOrNull() ?: 0
@@ -201,7 +210,7 @@ fun HeatCalendar(
     val lead = (start.dayOfWeek.value - firstDow.value + 7) % 7
     val cells: List<LocalDate?> = List(lead) { null } + generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             TrendStats.fromFirstDay(weekdayLetters, firstDow).forEach {
                 Text(
                     it, Modifier.weight(1f), textAlign = TextAlign.Center,
@@ -225,9 +234,12 @@ fun HeatCalendar(
                                 heat > 0f -> Triple(CircleShape, cs.secondaryContainer, cs.onSecondaryContainer)
                                 else -> Triple(CircleShape, cs.surfaceContainerHighest, cs.onSurfaceVariant)
                             }
+                            val words = stringResource(R.string.fork_home_day_description, dayName(d), StatsFormat.int(maxOf(steps, 0)))
                             Box(
                                 Modifier.matchParentSize().clip(shape).background(bg)
-                                    .then(if (d == today) Modifier.border(2.dp, cs.tertiary, shape) else Modifier),
+                                    .then(if (d == today) Modifier.border(2.dp, cs.tertiary, shape) else Modifier)
+                                    .then(if (onDay != null && steps >= 0 && !future) Modifier.clickable(role = Role.Button) { onDay(d) } else Modifier)
+                                    .then(if (future) Modifier.clearAndSetSemantics {} else Modifier.clearAndSetSemantics { contentDescription = words }),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
@@ -261,49 +273,6 @@ private fun HeatLegend(showGoal: Boolean, goalShape: Shape) {
         if (showGoal) {
             Box(Modifier.size(16.dp).clip(goalShape).background(cs.primary))
             Text(stringResource(R.string.fork_trends_goal_shape), style = style, color = cs.onSurfaceVariant)
-        }
-    }
-}
-
-/** One time-of-day part: its share, label, icon and colors. */
-class DayPart(val share: Float, val label: String, @DrawableRes val icon: Int, val color: Color, val onColor: Color)
-
-/** A segmented bar, one segment per part, big round ends and small inner corners. */
-@Composable
-fun SegmentedBar(parts: List<DayPart>, modifier: Modifier = Modifier, height: Dp = 28.dp) {
-    val shown = parts.filter { it.share > 0f }
-    Row(modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        shown.forEachIndexed { i, p ->
-            val big = height / 2
-            val small = 6.dp
-            val shape = RoundedCornerShape(
-                topStart = if (i == 0) big else small, bottomStart = if (i == 0) big else small,
-                topEnd = if (i == shown.lastIndex) big else small, bottomEnd = if (i == shown.lastIndex) big else small,
-            )
-            Box(Modifier.weight(p.share.coerceAtLeast(0.03f)).height(height).clip(shape).background(p.color))
-        }
-    }
-}
-
-@Composable
-fun DayPartLegend(parts: List<DayPart>, percent: (Float) -> String, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        parts.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { p ->
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(MaterialShapes.Circle.toShape()).background(p.color), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(p.icon), null, Modifier.size(20.dp), tint = p.onColor)
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(p.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(percent(p.share), style = MaterialTheme.typography.titleMedium)
-                        }
-                    }
-                }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
         }
     }
 }

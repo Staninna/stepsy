@@ -103,7 +103,7 @@ fun saveChartView(ctx: Context, view: ChartView) = ctx.getSharedPreferences(PREF
 }
 
 fun loadChartLine(ctx: Context): Boolean =
-    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CHART_LINE, false)
+    ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CHART_LINE, true) // fork: the line view first, it shows the usual day
 
 fun saveChartLine(ctx: Context, line: Boolean) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
     putBoolean(KEY_CHART_LINE, line)

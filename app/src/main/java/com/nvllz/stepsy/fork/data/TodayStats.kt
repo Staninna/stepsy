@@ -159,26 +159,16 @@ object TodayStats {
     fun bestBefore(totals: Map<LocalDate, Int>, today: LocalDate): Int? =
         totals.filter { it.key < today && it.value > 0 }.values.maxOrNull()
 
-    /** The 7-day average against the 30-day average, both over complete days before today. */
-    data class Trend(val avg7: Int, val avg30: Int) {
-        /** Change of the 7-day average against the 30-day one, in whole percent. */
-        val percent: Int get() = if (avg30 <= 0) 0 else ((avg7 - avg30) * 100.0 / avg30).roundToInt()
-    }
-
-    /**
-     * Averages over the days before today that have a total (days the app did not record are
-     * skipped, not counted as zero). Null until the 30-day window holds [minDays] such days, since
-     * a shorter history makes both averages the same thing.
-     */
-    fun averageTrend(totals: Map<LocalDate, Int>, today: LocalDate, minDays: Int = 8): Trend? {
-        fun window(days: Int) = (1..days).mapNotNull { totals[today.minusDays(it.toLong())] }
-        val week = window(7)
-        val month = window(30)
-        if (week.isEmpty() || month.size < minDays) return null
-        return Trend(week.average().roundToInt(), month.average().roundToInt())
+    /** Minutes of walking for [steps] at [WALK_STEPS_PER_MINUTE], from an hour and a half on in steps of five. */
+    fun walkMinutes(steps: Int): Int {
+        val minutes = (steps.coerceAtLeast(0) + WALK_STEPS_PER_MINUTE - 1) / WALK_STEPS_PER_MINUTE
+        return if (minutes < 90) minutes else (minutes + 4) / 5 * 5
     }
 
     const val ETA_STEP_MINUTES = 5
+
+    /** An easy to brisk walk. */
+    const val WALK_STEPS_PER_MINUTE = 100
 
     private const val MINUTES_PER_DAY = 24 * 60
 }

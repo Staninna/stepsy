@@ -68,13 +68,6 @@ class TrendStatsTest {
         assertEquals(0f, TrendStats.heat(0, 10_000, 20_000))
     }
 
-    @Test fun sharesSumToOne() {
-        val s = TrendStats.shares(longArrayOf(1, 1, 2, 0))
-        assertEquals(1f, s.sum(), 1e-6f)
-        assertEquals(0.5f, s[2])
-        assertArrayEquals(floatArrayOf(0f, 0f), TrendStats.shares(longArrayOf(0, 0)), 0f)
-    }
-
     @Test fun splitsTheComparisonFromOtherInsights() {
         val prev = ReportPeriod.week(monday.minusWeeks(1))
         val delta = PeriodDelta(12, prev, paceBased = true)
