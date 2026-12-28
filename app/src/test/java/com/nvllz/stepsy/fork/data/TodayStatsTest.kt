@@ -1,5 +1,6 @@
 package com.nvllz.stepsy.fork.data
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -11,20 +12,21 @@ class TodayStatsTest {
     private fun days(vararg steps: Int): Map<LocalDate, Int> =
         steps.withIndex().associate { (i, s) -> today.minusDays(i.toLong()) to s }
 
+    private fun streak(totals: Map<LocalDate, Int>, goal: Int = 8_000) = TodayStats.goalStreak(totals, today, Goals.of(goal))
+
     @Test fun streakCountsTodayOnlyOnceMet() {
-        assertEquals(3, TodayStats.goalStreak(days(8_000, 9_000, 8_500, 4_000), today, 8_000))
-        assertEquals(2, TodayStats.goalStreak(days(3_000, 9_000, 8_500, 4_000), today, 8_000))
+        assertEquals(3, streak(days(8_000, 9_000, 8_500, 4_000)))
+        assertEquals(2, streak(days(3_000, 9_000, 8_500, 4_000)))
     }
 
     @Test fun streakStopsAtMissingDay() {
-        val totals = mapOf(today.minusDays(1) to 9_000, today.minusDays(3) to 9_000)
-        assertEquals(1, TodayStats.goalStreak(totals, today, 8_000))
+        assertEquals(1, streak(mapOf(today.minusDays(1) to 9_000, today.minusDays(3) to 9_000)))
     }
 
     @Test fun streakIsZeroWithoutGoalOrHistory() {
-        assertEquals(0, TodayStats.goalStreak(days(9_000, 9_000), today, 0))
-        assertEquals(0, TodayStats.goalStreak(emptyMap(), today, 8_000))
-        assertEquals(0, TodayStats.goalStreak(days(100, 7_999), today, 8_000))
+        assertEquals(0, streak(days(9_000, 9_000), goal = 0))
+        assertEquals(0, streak(emptyMap()))
+        assertEquals(0, streak(days(100, 7_999)))
     }
 
     @Test fun activeHoursUseThreshold() {
@@ -75,27 +77,26 @@ class TodayStatsTest {
         assertNull(TodayStats.comparedToUsual(IntArray(24), mapOf(today.minusWeeks(1) to IntArray(24)), today, 600))
     }
 
-    @Test fun averageTrendSkipsTodayAndMissingDays() {
-        val totals = buildMap {
-            put(today, 50_000) // today is never part of the averages
-            for (d in 1..7) put(today.minusDays(d.toLong()), 10_000)
-            for (d in 8..30) if (d % 2 == 0) put(today.minusDays(d.toLong()), 4_000)
-        }
-        val trend = TodayStats.averageTrend(totals, today)!!
-        assertEquals(10_000, trend.avg7)
-        // 7 days of 10,000 and 12 days of 4,000
-        assertEquals(6_211, trend.avg30)
-        assertEquals(61, trend.percent)
+    @Test fun alignPutsHoursOnTheClockOfTheMorning() {
+        val four = 1_000L * 3_600_000 // any whole hour stands in for 04:00
+        fun hour(h: Int) = four + h * 3_600_000L
+        val slots = TodayStats.align(mapOf(hour(-1) to 5, hour(0) to 10, hour(6) to 600, hour(27) to 80, hour(50) to 1), four)
+        assertEquals(TodayStats.ALIGNED_HOURS, slots.size)
+        assertEquals(15, slots[0]) // what came before counts from the start
+        assertEquals(600, slots[6])
+        assertEquals(80, slots[27]) // 07:00 after a night out
+        assertEquals(1, slots[35])
     }
 
-    @Test fun averageTrendNeedsEnoughHistory() {
-        val totals = (1..7).associate { today.minusDays(it.toLong()) to 8_000 }
-        assertNull(TodayStats.averageTrend(totals, today))
-        assertNull(TodayStats.averageTrend(emptyMap(), today))
-    }
-
-    @Test fun trendPercentHandlesZeroBase() {
-        assertEquals(0, TodayStats.Trend(100, 0).percent)
-        assertEquals(-50, TodayStats.Trend(500, 1_000).percent)
+    @Test fun usualCurveRunsThroughTheMiddleOfTheDays() {
+        val days = listOf(100, 200, 300, 400).map { n -> IntArray(36).also { it[2] = n } }
+        val curve = TodayStats.usualCurve(days, fromMinute = 60, hours = 3)!!
+        assertArrayEquals(floatArrayOf(0f, 0f, 250f, 250f), curve.average, 0.01f)
+        assertEquals(175f, curve.low[3], 0.01f)
+        assertEquals(325f, curve.high[3], 0.01f)
+        assertNull(TodayStats.usualCurve(emptyList(), 0, 24))
+        // One day is enough for a line, with no width around it.
+        val one = TodayStats.usualCurve(days.take(1), 0, 4)!!
+        assertEquals(one.low[4], one.high[4], 0f)
     }
 }

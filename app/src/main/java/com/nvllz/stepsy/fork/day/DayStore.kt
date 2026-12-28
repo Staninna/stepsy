@@ -9,8 +9,8 @@ import java.time.LocalDate
 
 /**
  * The fork's own database (`fork_day.db`, part of every device backup): steps per wall-clock
- * hour, where each logical day starts and ends and what started it, and screen events
- * ([ScreenTimeline] types). Upstream's database keys hourly slots by date and hour of day, which
+ * hour, where each logical day starts and ends and what started it, screen events
+ * ([ScreenTimeline] types) and the daily goal over time. Upstream's database keys hourly slots by date and hour of day, which
  * can't hold a day longer than 24 hours or one that runs past midnight.
  */
 internal class DayStore private constructor(context: Context) :
@@ -21,12 +21,42 @@ internal class DayStore private constructor(context: Context) :
         db.execSQL("CREATE TABLE days (date TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER, start_by TEXT)")
         db.execSQL("CREATE INDEX days_start ON days(start_ms)")
         createScreen(db)
+        createGoals(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE days ADD COLUMN start_by TEXT")
             createScreen(db)
+        }
+        if (oldVersion < 3) createGoals(db)
+    }
+
+    private fun createGoals(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE goals (from_date TEXT PRIMARY KEY, goal INTEGER NOT NULL)")
+    }
+
+    /** Each daily goal by the date it started; empty until [GoalHistory] writes the first. */
+    fun goals(): Map<LocalDate, Int> {
+        val out = HashMap<LocalDate, Int>()
+        readableDatabase.rawQuery("SELECT from_date, goal FROM goals", null).use { c ->
+            while (c.moveToNext()) {
+                val from = runCatching { LocalDate.parse(c.getString(0)) }.getOrNull() ?: continue
+                out[from] = c.getInt(1)
+            }
+        }
+        return out
+    }
+
+    fun replaceGoals(goals: Map<LocalDate, Int>) {
+        writableDatabase.transaction {
+            delete("goals", null, null)
+            for ((from, goal) in goals) {
+                insert("goals", null, ContentValues().apply {
+                    put("from_date", from.toString())
+                    put("goal", goal)
+                })
+            }
         }
     }
 
@@ -186,7 +216,7 @@ internal class DayStore private constructor(context: Context) :
 
     companion object {
         private const val NAME = "fork_day.db"
-        private const val VERSION = 2
+        private const val VERSION = 3
         private const val DAY_COLUMNS = "date, start_ms, end_ms, start_by"
         private const val MARKERS = "${ScreenTimeline.START}, ${ScreenTimeline.STOP}"
         private const val STATES = "${ScreenTimeline.OFF}, ${ScreenTimeline.ON}, ${ScreenTimeline.UNLOCK}"

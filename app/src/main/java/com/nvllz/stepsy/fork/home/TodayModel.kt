@@ -1,5 +1,6 @@
 package com.nvllz.stepsy.fork.home
 
+import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.TodayStats
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -27,6 +28,7 @@ data class TodayState(
     /** When the viewed day ran ("Since 07:00", "07:00 – 06:00"), with the sleep-based day on. */
     val span: String? = null,
     val steps: Int,
+    /** The goal the viewed day had. */
     val goal: Int,
     val distance: String,
     val calories: String,
@@ -36,6 +38,8 @@ data class TodayState(
     val totals: Map<LocalDate, Int>,
     val minDate: LocalDate,
     val firstDayOfWeek: DayOfWeek,
+    /** The goal each day had, for the week strip and the calendar. */
+    val goals: Goals = Goals.of(goal),
     val paused: Boolean = false,
     val stepsBlocked: Boolean = false,
     /** Null without hourly data for the day. */

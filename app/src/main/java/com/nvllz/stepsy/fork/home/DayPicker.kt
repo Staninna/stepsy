@@ -65,7 +65,7 @@ internal fun WeekStrip(state: TodayState, onSelect: (LocalDate) -> Unit, modifie
             DayCell(
                 date = date,
                 steps = state.totals[date] ?: 0,
-                goal = state.goal,
+                goal = state.goals.on(date),
                 selected = date == state.day,
                 isToday = date == state.today,
                 enabled = date <= state.today && date >= minOf(state.minDate, state.today),
@@ -228,7 +228,7 @@ private fun MonthGrid(month: YearMonth, state: TodayState, onSelect: (LocalDate)
                         DayCell(
                             date = date,
                             steps = state.totals[date] ?: 0,
-                            goal = state.goal,
+                            goal = state.goals.on(date),
                             selected = date == state.day,
                             isToday = date == state.today,
                             enabled = date <= state.today && date >= lower,

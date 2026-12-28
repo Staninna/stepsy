@@ -45,6 +45,7 @@ internal object DayHistory {
      */
     fun ensureMigrated(context: Context) {
         if (!DayClock.ready) return
+        GoalHistory.sync(context) // before anyone can change the goal, so older days keep this one
         synchronized(lock) {
             val prefs = DayClock.prefs(context)
             if (prefs.getBoolean(KEY_MIGRATED, false)) return
@@ -94,6 +95,7 @@ internal object DayHistory {
      */
     fun afterImport(context: Context, imported: (String) -> Int): (String) -> Int {
         if (!DayClock.ready) return imported
+        GoalHistory.afterImport(context)
         return runCatching {
             synchronized(lock) {
                 DayClock.refresh()

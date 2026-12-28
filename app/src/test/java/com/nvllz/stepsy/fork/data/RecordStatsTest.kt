@@ -11,7 +11,7 @@ class RecordStatsTest {
     private fun d(s: String) = LocalDate.parse(s)
 
     private fun compute(days: List<Pair<String, Int>>, goal: Int = 10_000, hourly: List<Pair<LocalDate, IntArray>> = emptyList()) =
-        RecordStats.compute(days.map { d(it.first) to it.second }, hourly, goal, DayOfWeek.MONDAY, today)
+        RecordStats.compute(days.map { d(it.first) to it.second }, hourly, Goals.of(goal), DayOfWeek.MONDAY, today)
 
     @Test fun emptyHistoryHasNoRecords() {
         assertNull(compute(emptyList()))
@@ -39,7 +39,7 @@ class RecordStatsTest {
         assertEquals(RangeBest(d("2026-03-02"), d("2026-03-08"), 10_000), r.bestWeek)
         val sunday = RecordStats.compute(
             listOf(d("2026-03-01") to 9_000, d("2026-03-02") to 5_000, d("2026-03-03") to 5_000),
-            emptyList(), 10_000, DayOfWeek.SUNDAY, today,
+            emptyList(), Goals.of(10_000), DayOfWeek.SUNDAY, today,
         )!!
         assertEquals(RangeBest(d("2026-03-01"), d("2026-03-07"), 19_000), sunday.bestWeek)
     }
@@ -73,12 +73,13 @@ class RecordStatsTest {
 
     @Test fun currentStreakCountsYesterdayWhileTodayIsShort() {
         val days = mapOf(d("2026-03-08") to 10_000, d("2026-03-09") to 10_000, d("2026-03-10") to 12_000, today to 2_000)
-        assertEquals(Streak(3, d("2026-03-08"), d("2026-03-10")), RecordStats.currentStreak(days, 10_000, today))
+        val goals = Goals.of(10_000)
+        assertEquals(Streak(3, d("2026-03-08"), d("2026-03-10")), RecordStats.currentStreak(days, goals, today))
         val withToday = days + (today to 10_000)
-        assertEquals(Streak(4, d("2026-03-08"), today), RecordStats.currentStreak(withToday, 10_000, today))
+        assertEquals(Streak(4, d("2026-03-08"), today), RecordStats.currentStreak(withToday, goals, today))
         val broken = days - d("2026-03-10")
-        assertNull(RecordStats.currentStreak(broken, 10_000, today))
-        assertNull(RecordStats.currentStreak(days, 0, today))
+        assertNull(RecordStats.currentStreak(broken, goals, today))
+        assertNull(RecordStats.currentStreak(days, Goals.of(0), today))
     }
 
     @Test fun noGoalMeansNoStreaksOrGoalDays() {

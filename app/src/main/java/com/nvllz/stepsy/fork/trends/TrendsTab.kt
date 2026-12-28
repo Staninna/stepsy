@@ -54,7 +54,7 @@ internal fun TrendsRoute(modifier: Modifier, contentPadding: PaddingValues, init
     var data by remember { mutableStateOf<TrendsData?>(null) }
 
     LaunchedEffect(refresh) {
-        base = withContext(Dispatchers.IO) { StatsPrefs.load() to ReportData.bounds(app) }
+        base = withContext(Dispatchers.IO) { StatsPrefs.load(app) to ReportData.bounds(app) }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {

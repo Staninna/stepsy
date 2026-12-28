@@ -57,12 +57,13 @@ object RecordStats {
 
     /**
      * Builds the records from [days] (date to steps; duplicates keep the higher count) and the
-     * hourly slots in [hourly] (date to 24 hourly counts). Null without any day.
+     * hourly slots in [hourly] (date to 24 hourly counts). Each day counts against the goal it had
+     * in [goals]. Null without any day.
      */
     fun compute(
         days: List<Pair<LocalDate, Int>>,
         hourly: List<Pair<LocalDate, IntArray>>,
-        goal: Int,
+        goals: Goals,
         firstDow: DayOfWeek,
         today: LocalDate,
     ): Records? {
@@ -91,7 +92,7 @@ object RecordStats {
             months[ym] = (months[ym] ?: 0L) + v
             years[d.year] = (years[d.year] ?: 0L) + v
 
-            if (goal > 0 && v >= goal) {
+            if (goals.met(d, v)) {
                 goalDays++
                 if (runLen > 0 && prev != null && d == prev.plusDays(1)) runLen++ else { runLen = 1; runStart = d }
                 if (runLen > (longest?.days ?: 0)) longest = Streak(runLen, runStart!!, d)
@@ -125,14 +126,14 @@ object RecordStats {
             totalSteps = total,
             daysTracked = byDate.size,
             avgPerDay = (total / byDate.size).toInt(),
-            goal = goal,
+            goal = goals.current,
             goalDays = goalDays,
             bestDay = top.firstOrNull(),
             bestWeek = bestWeek,
             bestMonth = bestMonth,
             bestYear = bestYear,
             bestHour = bestHour,
-            currentStreak = currentStreak(byDate, goal, today),
+            currentStreak = currentStreak(byDate, goals, today),
             longestStreak = longest,
             topDays = top,
             yearToDate = yearToDate(byDate, today),
@@ -140,9 +141,9 @@ object RecordStats {
     }
 
     /** Goal days in a row ending today, or yesterday when today hasn't reached the goal yet. */
-    fun currentStreak(days: Map<LocalDate, Int>, goal: Int, today: LocalDate): Streak? {
-        if (goal <= 0) return null
-        fun met(d: LocalDate) = (days[d] ?: -1) >= goal
+    fun currentStreak(days: Map<LocalDate, Int>, goals: Goals, today: LocalDate): Streak? {
+        if (goals.current <= 0) return null
+        fun met(d: LocalDate) = goals.met(d, days[d] ?: -1)
         val end = when {
             met(today) -> today
             met(today.minusDays(1)) -> today.minusDays(1)

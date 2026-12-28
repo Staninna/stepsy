@@ -301,7 +301,7 @@ private fun PeriodContent(d: TrendsData, state: TrendsState) {
             Spacer(Modifier.height(16.dp))
             StatsCard(title = stringResource(R.string.fork_trends_calendar)) {
                 HeatCalendar(
-                    start = d.period.start, end = d.period.end, days = d.days, goal = report.goal,
+                    start = d.period.start, end = d.period.end, days = d.days, goals = prefs.goals,
                     today = state.today, firstDow = prefs.firstDow, weekdayLetters = weekdayNames(TextStyle.NARROW),
                 )
             }

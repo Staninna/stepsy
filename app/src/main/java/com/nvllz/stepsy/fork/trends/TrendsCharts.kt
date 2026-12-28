@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.nvllz.stepsy.R
+import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.TrendStats
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -188,7 +189,7 @@ fun HeatCalendar(
     start: LocalDate,
     end: LocalDate,
     days: Map<LocalDate, Int>,
-    goal: Int,
+    goals: Goals,
     today: LocalDate,
     firstDow: DayOfWeek,
     weekdayLetters: List<String>,
@@ -215,7 +216,7 @@ fun HeatCalendar(
                     Box(Modifier.weight(1f).aspectRatio(1f).padding(3.dp), contentAlignment = Alignment.Center) {
                         if (d != null) {
                             val steps = days[d] ?: -1
-                            val heat = TrendStats.heat(steps, goal, best)
+                            val heat = TrendStats.heat(steps, goals.on(d), best)
                             val future = d.isAfter(today)
                             val (shape, bg, fg) = when {
                                 future -> Triple(CircleShape as Shape, Color.Transparent, cs.outline)
@@ -242,7 +243,7 @@ fun HeatCalendar(
             }
         }
         Spacer(Modifier.height(4.dp))
-        HeatLegend(goal > 0, goalShape)
+        HeatLegend(goals.current > 0, goalShape)
     }
 }
 

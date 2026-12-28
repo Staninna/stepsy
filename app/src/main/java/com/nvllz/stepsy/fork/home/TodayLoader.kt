@@ -10,9 +10,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nvllz.stepsy.R
+import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.TodayStats
 import com.nvllz.stepsy.fork.day.DayDisplay
 import com.nvllz.stepsy.fork.day.DayHours
+import com.nvllz.stepsy.fork.day.GoalHistory
+import com.nvllz.stepsy.fork.day.Pace
+import com.nvllz.stepsy.fork.day.UsualPace
 import com.nvllz.stepsy.ui.HourlyDay
 import com.nvllz.stepsy.ui.applyHourlyLive
 import com.nvllz.stepsy.ui.firstEntryDate
@@ -36,32 +40,24 @@ private class TodayData(
     val totals: Map<LocalDate, Int>,
     val minDate: LocalDate,
     val hourly: HourlyDay?,
-    /** Same-weekday history for "compared to your usual", display order; empty unless the day is today. */
-    val history: Map<LocalDate, IntArray>,
+    /** Today against the same weekday of the last weeks; null for a past day. */
+    val pace: Pace?,
+    /** The goal each day had. */
+    val goals: Goals,
     /** The day's hours by the fork's day bounds, when it has them. */
     val dayHours: DayHours?,
     val span: String?,
 )
 
-private fun loadTodayData(ctx: Context, day: LocalDate, today: LocalDate, hourlyEnabled: Boolean, fixedStartHour: Int): TodayData {
-    val db = Database.getInstance(ctx)
+private fun loadTodayData(ctx: Context, day: LocalDate, today: LocalDate, hourlyEnabled: Boolean, goal: Int): TodayData {
     val dayHours = if (hourlyEnabled) DayDisplay.hours(ctx, day, day == today) else null
-    // Same-weekday days line up by wall clock from the hour today started.
-    val dayStartHour = dayHours?.firstHour ?: fixedStartHour
-    val history = if (hourlyEnabled && day == today) {
-        val from = today.minusWeeks(TodayStats.USUAL_WEEKS.toLong())
-        db.loadSlotsRange(from.toString(), today.minusDays(1).toString())
-            .mapNotNull { slotDay ->
-                val date = runCatching { LocalDate.parse(slotDay.date) }.getOrNull() ?: return@mapNotNull null
-                if (date.dayOfWeek != today.dayOfWeek) null else date to TodayStats.rotate(slotDay.slots, dayStartHour)
-            }.toMap()
-    } else emptyMap()
     return TodayData(
         day = day,
         totals = stepsByDay(ctx),
         minDate = firstEntryDate(ctx),
         hourly = if (hourlyEnabled && dayHours == null) loadHourlyDay(ctx, day, 0) else null,
-        history = history,
+        pace = if (hourlyEnabled && day == today) UsualPace.load(ctx, today) else null,
+        goals = GoalHistory.sync(ctx, goal),
         dayHours = dayHours,
         span = DayDisplay.span(ctx, dayHours),
     )
@@ -92,8 +88,8 @@ internal fun rememberTodayState(
     val today = Util.logicalToday()
 
     var data by remember { mutableStateOf<TodayData?>(null) }
-    LaunchedEffect(day, version, hourlyEnabled, dayStartHour) {
-        data = withContext(Dispatchers.IO) { loadTodayData(ctx.applicationContext, day, today, hourlyEnabled, dayStartHour) }
+    LaunchedEffect(day, version, hourlyEnabled, dayStartHour, goal) {
+        data = withContext(Dispatchers.IO) { loadTodayData(ctx.applicationContext, day, today, hourlyEnabled, goal) }
     }
     // Totals and the first date hold for every day; the hourly data waits for the viewed day's load.
     val anyDay = data
@@ -103,11 +99,7 @@ internal fun rememberTodayState(
     val daySteps = if (day == today) steps else totals[day] ?: 0
     val nowWallMinute = Util.dateAndMinuteFor(System.currentTimeMillis()).second
     val dayHours = loaded?.dayHours
-    val nowMinute = if (dayHours != null) {
-        ((System.currentTimeMillis() - dayHours.bounds.startMs) / 60_000L).toInt().coerceIn(0, 24 * 60 - 1)
-    } else {
-        TodayStats.displayMinute(nowWallMinute, dayStartHour)
-    }
+    val goals = anyDay?.goals ?: Goals.of(goal)
 
     val hourly = if (dayHours != null) {
         HourlyData(dayHours.slots, firstHour = dayHours.firstHour, currentSlot = dayHours.currentSlot)
@@ -116,18 +108,14 @@ internal fun rememberTodayState(
         loaded?.hourly
             ?.let { if (day == today) applyHourlyLive(it, steps, dayStartHour * Database.SLOT_MINUTES) else it }
             ?.takeIf { day == today || (it.hasData && !it.beforeEra) }
-            ?.let { HourlyData(it.slots, firstHour = dayStartHour, currentSlot = if (day == today) nowMinute / 60 else null) }
+            ?.let {
+                val slot = TodayStats.displayMinute(nowWallMinute, dayStartHour) / 60
+                HourlyData(it.slots, firstHour = dayStartHour, currentSlot = if (day == today) slot else null)
+            }
     }
 
-    val usual = if (day == today && hourly != null && loaded != null) {
-        TodayStats.comparedToUsual(hourly.slots, loaded.history, today, nowMinute)
-    } else null
-    val goalEta = if (usual != null && loaded != null) {
-        TodayStats.goalEta(steps, TodayStats.usualDays(loaded.history, today), nowMinute, goal)?.let { minute ->
-            val atMs = System.currentTimeMillis() + (minute - nowMinute) * 60_000L
-            Util.timeLabel(ctx, Util.dateAndMinuteFor(atMs).second)
-        }
-    } else null
+    val pace = loaded?.pace?.takeIf { day == today }
+    val goalEta = pace?.goalEta(steps, goal, System.currentTimeMillis())?.let { Util.timeLabel(ctx, Util.dateAndMinuteFor(it).second) }
 
     return TodayState(
         today = today,
@@ -135,10 +123,11 @@ internal fun rememberTodayState(
         dateLabel = dateFormat.format(Date(Util.dateStringToCalendarMillis(day.toString()))),
         span = loaded?.span,
         steps = daySteps,
-        goal = goal,
+        goal = if (day == today) goal else goals.on(day),
+        goals = goals,
         distance = ctx.getString(R.string.distance_today, Util.stepsToDistance(daySteps), Util.distanceUnit()),
         calories = ctx.getString(R.string.calories, Util.formatKcal(Util.stepsToCalories(daySteps), ctx)),
-        streak = TodayStats.goalStreak(totals, today, goal),
+        streak = TodayStats.goalStreak(totals, today, goals),
         week = weekOf(day, firstDayOfWeek),
         totals = totals,
         minDate = anyDay?.minDate ?: today,
@@ -146,7 +135,7 @@ internal fun rememberTodayState(
         paused = paused,
         stepsBlocked = stepsBlocked,
         activeHours = hourly?.takeIf { it.slots.any { s -> s > 0 } }?.let { TodayStats.activeHours(it.slots) },
-        usual = usual,
+        usual = pace?.compared(),
         goalEta = goalEta,
         bestBefore = if (day == today && anyDay != null) TodayStats.bestBefore(anyDay.totals, today) else null,
         usualTime = Util.timeLabel(ctx, nowWallMinute),

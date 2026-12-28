@@ -28,7 +28,8 @@ object ReportCompute {
         }
     }
 
-    fun build(s: DaySeries, p: ReportPeriod, today: LocalDate, goal: Int, firstDow: DayOfWeek): PeriodReport {
+    // fork: goals, the goal each day had
+    fun build(s: DaySeries, p: ReportPeriod, today: LocalDate, goal: Int, firstDow: DayOfWeek, goals: com.nvllz.stepsy.fork.data.Goals = com.nvllz.stepsy.fork.data.Goals.of(goal)): PeriodReport {
         val inProgress = !p.start.isAfter(today) && !p.end.isBefore(today)
         val total = s.total(p.start, p.end)
         val logged = s.logged(p.start, p.end)
@@ -44,12 +45,12 @@ object ReportCompute {
             val v = s.stepsOn(d)
             if (v >= 0) {
                 if (best == null || v > best.second) best = d to v
-                if (goal > 0 && v >= goal) goalDays++
+                if (goal > 0 && goals.met(d, v)) goalDays++ // fork: the goal that day had
             }
             d = d.plusDays(1)
         }
 
-        val runs = goalRuns(s, goal)
+        val runs = goalRuns(s, goal, goals) // fork: the goal each day had
         val longestInPeriod = runs.filter { it.end >= p.start && it.start <= spanEnd }
             .maxOfOrNull { ChronoUnit.DAYS.between(maxOf(it.start, p.start), minOf(it.end, spanEnd)).toInt() + 1 } ?: 0
 
@@ -59,7 +60,7 @@ object ReportCompute {
             avgPerDay = if (logged > 0) (total / logged).toInt() else 0,
             goal = goal, goalDays = goalDays, bestDay = best, longestGoalRun = longestInPeriod,
             bars = bars(s, p, bucket, today, firstDow),
-            insights = insights(s, p, today, goal, firstDow, inProgress, goalDays, logged, runs),
+            insights = insights(s, p, today, goal, firstDow, inProgress, goalDays, logged, runs, goals), // fork: the goal each day had
         )
     }
 
@@ -127,7 +128,7 @@ object ReportCompute {
 
     class GoalRun(val start: LocalDate, val end: LocalDate, val length: Int, val isRecord: Boolean)
 
-    fun goalRuns(s: DaySeries, goal: Int): List<GoalRun> {
+    fun goalRuns(s: DaySeries, goal: Int, goals: com.nvllz.stepsy.fork.data.Goals = com.nvllz.stepsy.fork.data.Goals.of(goal)): List<GoalRun> { // fork: the goal each day had
         if (goal <= 0 || s.isEmpty) return emptyList()
         val runs = ArrayList<GoalRun>()
         var max = 0
@@ -140,7 +141,7 @@ object ReportCompute {
             runStart = -1
         }
         for (i in s.steps.indices) {
-            if (s.steps[i] >= goal) { if (runStart < 0) runStart = i } else close(i - 1)
+            if (goals.met(s.firstDay.plusDays(i.toLong()), s.steps[i])) { if (runStart < 0) runStart = i } else close(i - 1) // fork: the goal that day had
         }
         close(s.steps.lastIndex)
         return runs
@@ -213,6 +214,7 @@ object ReportCompute {
     private fun insights(
         s: DaySeries, p: ReportPeriod, today: LocalDate, goal: Int, firstDow: DayOfWeek,
         inProgress: Boolean, goalDays: Int, logged: Int, runs: List<GoalRun>,
+        goals: com.nvllz.stepsy.fork.data.Goals, // fork: the goal each day had
     ): List<Insight> {
         val out = ArrayList<Insight>()
         delta(s, p, today)?.let { d ->
@@ -274,7 +276,7 @@ object ReportCompute {
             var lastGoalIdx = -1
             var found: Insight.GoalAfterGap? = null
             for (i in s.steps.indices) {
-                if (s.steps[i] < goal) continue
+                if (!goals.met(s.firstDay.plusDays(i.toLong()), s.steps[i])) continue // fork: the goal that day had
                 val date = s.firstDay.plusDays(i.toLong())
                 if (date in p) {
                     val gap = if (lastGoalIdx < 0) null else i - lastGoalIdx

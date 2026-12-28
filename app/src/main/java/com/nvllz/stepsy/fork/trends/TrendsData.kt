@@ -1,6 +1,7 @@
 package com.nvllz.stepsy.fork.trends
 
 import android.content.Context
+import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.HourProfile
 import com.nvllz.stepsy.fork.data.InsightSplit
 import com.nvllz.stepsy.fork.data.RecordStats
@@ -9,6 +10,7 @@ import com.nvllz.stepsy.fork.data.WeekSplit
 import com.nvllz.stepsy.fork.data.DayStarts
 import com.nvllz.stepsy.fork.day.DaySignal
 import com.nvllz.stepsy.fork.day.DayStore
+import com.nvllz.stepsy.fork.day.GoalHistory
 import com.nvllz.stepsy.util.AppPreferences
 import com.nvllz.stepsy.util.Database
 import com.nvllz.stepsy.util.DayPartStats
@@ -30,6 +32,8 @@ data class StatsPrefs(
     val stepLengthCm: Float,
     val imperial: Boolean,
     val weightKg: Float,
+    /** The goal each day had; [goal] is the one of now. */
+    val goals: Goals = Goals.of(goal),
 ) {
     fun distance(steps: Long): Double = RecordStats.km(steps, stepLengthCm).let { if (imperial) it * MILES_PER_KM else it }
     fun kcal(steps: Long): Long = (steps * weightKg.toDouble() * 0.0005).toLong()
@@ -38,9 +42,10 @@ data class StatsPrefs(
         const val MILES_PER_KM = 0.621371
 
         /** Reads the preferences; blocking, call off the main thread. */
-        fun load(): StatsPrefs = StatsPrefs(
+        fun load(ctx: Context, goal: Int = AppPreferences.dailyGoalTarget): StatsPrefs = StatsPrefs(
             firstDow = DayOfWeek.of((AppPreferences.firstDayOfWeek + 5) % 7 + 1),
-            goal = AppPreferences.dailyGoalTarget,
+            goal = goal,
+            goals = GoalHistory.sync(ctx, goal),
             datePattern = AppPreferences.dateFormatString,
             hourlyOn = AppPreferences.hourlyBreakdown,
             stepLengthCm = AppPreferences.stepLength,
@@ -95,7 +100,7 @@ internal object TrendsLoader {
         val db = Database.getInstance(app)
         val today = LocalDate.parse(Util.todayDateString())
         val live = if (AppPreferences.date == today.toString()) AppPreferences.steps else null
-        val report = ReportData.load(app, period, prefs.goal, prefs.firstDow, live)
+        val report = ReportData.load(app, period, prefs.goal, prefs.firstDow, live, prefs.goals)
 
         val end = minOf(period.end, today)
         val days = HashMap<LocalDate, Int>()

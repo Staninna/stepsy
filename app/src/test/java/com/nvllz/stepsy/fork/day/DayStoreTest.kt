@@ -49,7 +49,8 @@ class DayStoreTest {
         assertEquals(mapOf(at(sat, 9) to 812, at(sun, 13) to 140), store.hours())
         assertEquals(DayBounds(sat, at(sat, 7), at(sun, 13)), store.day(sat))
         assertEquals(DayBounds(sun, at(sun, 13), null), store.openDay())
-        assertEquals(2, store.readableDatabase.version)
+        assertEquals(3, store.readableDatabase.version)
+        assertEquals(emptyMap<LocalDate, Int>(), store.goals())
 
         // The new column and table work on the upgraded file.
         store.saveDays(listOf(DayBounds(sun, at(sun, 13), at(sun.plusDays(1), 9), DaySignal.STEPS), DayBounds(sun.plusDays(1), at(sun.plusDays(1), 9), null, DaySignal.SCREEN)))
@@ -57,6 +58,30 @@ class DayStoreTest {
         assertEquals(DaySignal.STEPS, store.day(sun)?.startBy)
         store.addScreen(at(sun, 20), ScreenTimeline.START)
         assertEquals(listOf(ScreenEvent(at(sun, 20), ScreenTimeline.START)), store.screenEvents())
+    }
+
+    /** The file 2.0.0-fork.6 leaves behind. */
+    @Test fun upgradeFromVersionTwoKeepsEverythingAndAddsGoals() {
+        val file = env.ctx.getDatabasePath("fork_day.db").apply { parentFile?.mkdirs() }
+        SQLiteDatabase.openOrCreateDatabase(file, null).use { db ->
+            db.execSQL("CREATE TABLE hours (hour_start_ms INTEGER PRIMARY KEY, steps INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE days (date TEXT PRIMARY KEY, start_ms INTEGER NOT NULL, end_ms INTEGER, start_by TEXT)")
+            db.execSQL("CREATE INDEX days_start ON days(start_ms)")
+            db.execSQL("CREATE TABLE screen (id INTEGER PRIMARY KEY AUTOINCREMENT, ts_ms INTEGER NOT NULL, type INTEGER NOT NULL)")
+            db.execSQL("CREATE INDEX screen_ts ON screen(ts_ms)")
+            db.insert("hours", null, ContentValues().apply { put("hour_start_ms", at(sat, 9)); put("steps", 812) })
+            db.insert("days", null, ContentValues().apply { put("date", sat.toString()); put("start_ms", at(sat, 7)); putNull("end_ms"); put("start_by", DaySignal.SCREEN.key) })
+            db.insert("screen", null, ContentValues().apply { put("ts_ms", at(sat, 7)); put("type", ScreenTimeline.START) })
+            db.version = 2
+        }
+
+        val store = DayStore.get(env.ctx)
+        assertEquals(3, store.readableDatabase.version)
+        assertEquals(mapOf(at(sat, 9) to 812), store.hours())
+        assertEquals(DayBounds(sat, at(sat, 7), null, DaySignal.SCREEN), store.openDay())
+        assertEquals(1, store.screenEvents().size)
+        store.replaceGoals(mapOf(sat to 8_000, sun to 9_000))
+        assertEquals(mapOf(sat to 8_000, sun to 9_000), store.goals())
     }
 
     @Test fun screenEventsFromATimeStartWithTheStateInForce() {

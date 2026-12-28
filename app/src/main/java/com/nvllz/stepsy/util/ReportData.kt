@@ -52,12 +52,13 @@ object ReportData {
         return ReportBounds(first, today)
     }
 
-    fun load(ctx: Context, period: ReportPeriod, goal: Int, firstDow: DayOfWeek, liveToday: Int? = null): PeriodReport {
+    // fork: goals, the goal each day had
+    fun load(ctx: Context, period: ReportPeriod, goal: Int, firstDow: DayOfWeek, liveToday: Int? = null, goals: com.nvllz.stepsy.fork.data.Goals = com.nvllz.stepsy.fork.data.Goals.of(goal)): PeriodReport {
         val db = Database.getInstance(ctx)
         val snap = snapshot(db)
         val today = LocalDate.parse(snap.today)
         val series = snap.series.extendedWith(today, todaySteps(db, snap.today, liveToday))
-        return ReportCompute.build(series, period, today, goal, firstDow)
+        return ReportCompute.build(series, period, today, goal, firstDow, goals) // fork: the goal each day had
     }
 
     fun loadMilestones(ctx: Context, period: ReportPeriod, liveToday: Int? = null): List<MilestoneRecord> {

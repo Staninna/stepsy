@@ -3,6 +3,7 @@ package com.nvllz.stepsy.fork.records
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import com.nvllz.stepsy.fork.data.Goals
 import com.nvllz.stepsy.fork.data.RecordStats
 import com.nvllz.stepsy.fork.snap
 import com.nvllz.stepsy.fork.trends.TrendsFixtures
@@ -30,7 +31,7 @@ class RecordsScreenshotTest {
             .map { (d, v) -> if (streakToday && d > today.minusDays(5)) d to maxOf(v, goal) else d to v }
         val rnd = Random(5)
         val hourly = days.takeLast(200).map { (d, v) -> d to TrendsFixtures.slots(v, rnd) }
-        return RecordsState(prefs.copy(goal = goal), today, RecordStats.compute(days, hourly, goal, prefs.firstDow, today))
+        return RecordsState(prefs.copy(goal = goal), today, RecordStats.compute(days, hourly, Goals.of(goal), prefs.firstDow, today))
     }
 
     private fun shot(name: String, dark: Boolean, s: RecordsState?) = compose.snap(name, dark) { RecordsScreen(s, contentPadding = pad) }
@@ -46,7 +47,7 @@ class RecordsScreenshotTest {
 
     @Test fun newUserLight() {
         val days = listOf(today.minusDays(1) to 6_400, today to 3_100)
-        shot("records-new-user", false, RecordsState(prefs, today, RecordStats.compute(days, emptyList(), prefs.goal, prefs.firstDow, today)))
+        shot("records-new-user", false, RecordsState(prefs, today, RecordStats.compute(days, emptyList(), prefs.goals, prefs.firstDow, today)))
     }
 
     @Config(qualifiers = "w360dp-h2400dp-xhdpi")

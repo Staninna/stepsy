@@ -18,7 +18,7 @@ internal object RecordsLoader {
     /** Reads the whole history and the hourly slots and computes the records. Blocking. */
     fun load(ctx: Context): RecordsState {
         val db = Database.getInstance(ctx.applicationContext)
-        val prefs = StatsPrefs.load()
+        val prefs = StatsPrefs.load(ctx)
         val today = LocalDate.parse(Util.todayDateString())
         val first = db.firstEntry
         val last = db.lastEntry
@@ -27,7 +27,7 @@ internal object RecordsLoader {
         val days = db.getEntries(first, maxOf(last, today.toString())).mapNotNull { e -> parse(e.date)?.let { it to e.steps } }.toMutableList()
         if (AppPreferences.date == today.toString()) days += today to AppPreferences.steps
         val hourly = db.loadSlotsRange(first, today.toString()).mapNotNull { s -> parse(s.date)?.let { it to s.slots } }
-        return RecordsState(prefs, today, RecordStats.compute(days, hourly, prefs.goal, prefs.firstDow, today))
+        return RecordsState(prefs, today, RecordStats.compute(days, hourly, prefs.goals, prefs.firstDow, today))
     }
 
     /** Parses an ISO date, mapping non-ASCII digits first, as upstream's achievements do. */

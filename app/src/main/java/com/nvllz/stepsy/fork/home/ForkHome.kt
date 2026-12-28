@@ -47,8 +47,10 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,7 +62,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.nvllz.stepsy.R
 import com.nvllz.stepsy.ui.AboutActivity
 import com.nvllz.stepsy.ui.DailyGoalsActivity
@@ -108,6 +112,7 @@ fun ForkHome(
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val toast = LocalToast.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var tab by rememberSaveable { mutableStateOf(HomeTab.TODAY) }
     // Epoch day of the viewed day; -1 follows today.
     var viewed by rememberSaveable { mutableLongStateOf(-1L) }
@@ -118,13 +123,22 @@ fun ForkHome(
     val today = Util.logicalToday()
     val day = if (viewed < 0) today else LocalDate.ofEpochDay(viewed).coerceAtMost(today)
 
-    LifecycleResumeEffect(Unit) {
-        version++
-        onPauseOrDispose { }
-    }
-    LaunchedEffect(steps) {
-        delay(5_000)
-        version++
+    // Fresh numbers right after the first new steps, then at most every five seconds while walking,
+    // and every minute without any, since the usual day goes on.
+    val liveSteps by rememberUpdatedState(steps)
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            launch {
+                while (true) {
+                    delay(60_000)
+                    version++
+                }
+            }
+            snapshotFlow { liveSteps }.collect {
+                version++
+                delay(5_000)
+            }
+        }
     }
     BackHandler(enabled = tab != HomeTab.TODAY) { tab = HomeTab.TODAY }
     BackHandler(enabled = tab == HomeTab.TODAY && day != today) { viewed = -1L }
