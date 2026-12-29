@@ -6,8 +6,7 @@
     android:background="@drawable/fork_widget_preview_bg_surface"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="14dp"
-    android:paddingEnd="16dp">
+    android:paddingHorizontal="16dp">
 
     <FrameLayout
         android:layout_width="48dp"
@@ -38,13 +37,12 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif"
+            android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:letterSpacing="-0.02"
             android:text="8432"
             android:textColor="@color/fork_widget_dynamic_on_surface"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textSize="28sp" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -54,6 +52,6 @@
             android:includeFontPadding="false"
             android:text="6.10 km"
             android:textColor="@color/fork_widget_dynamic_on_surface_variant"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

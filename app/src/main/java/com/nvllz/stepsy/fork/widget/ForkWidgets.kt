@@ -8,11 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.Spanned
 import android.text.TextPaint
-import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -118,7 +114,7 @@ internal class Tone(val day: Int, val night: Int) {
 
 /** Resolves the widget's color roles for its theme mode and dynamic-colors setting. */
 internal class ForkWidgetColors(context: Context, private val values: WidgetConfigValues) {
-    private val dynamic = values.useDynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val dynamic = values.useDynamicColors && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     private val day = configured(context, night = false)
     private val night = configured(context, night = true)
 
@@ -223,12 +219,15 @@ object ForkWidgets {
         )
         val paint = Painter(views, night)
 
-        val background = if (type == WidgetConfigType.COMPACT) colors.primaryContainer else colors.surface
-        paint.color(R.id.fork_widget_bg, "setColorFilter", background)
+        // In Stepsy green the compact widget keeps its own green tile.
+        val greenTile = type == WidgetConfigType.COMPACT && !colors.dynamic
+        val number = if (greenTile) colors.onPrimaryContainer else colors.onSurface
+        val label = if (greenTile) colors.onPrimaryContainer else colors.onSurfaceVariant
+        paint.color(R.id.fork_widget_bg, "setColorFilter", if (greenTile) colors.primaryContainer else colors.surface)
         views.setInt(R.id.fork_widget_bg, "setImageAlpha", (255 * values.opacity / 100f).roundToInt().coerceIn(0, 255))
 
         views.setViewVisibility(R.id.fork_widget_paused, visible(content.paused))
-        paint.color(R.id.fork_widget_paused, "setColorFilter", if (type == WidgetConfigType.COMPACT) colors.onPrimaryContainer else colors.onSurfaceVariant)
+        paint.color(R.id.fork_widget_paused, "setColorFilter", label)
 
         val stepsText = values.stepCountFormat.format(context, content.steps)
         when (type) {
@@ -237,8 +236,8 @@ object ForkWidgets {
                 views.setTextViewText(R.id.fork_widget_detail, content.distance)
                 views.setViewVisibility(R.id.fork_widget_steps, visible(values.showSteps))
                 views.setViewVisibility(R.id.fork_widget_detail, visible(values.showDistance))
-                paint.color(R.id.fork_widget_steps, "setTextColor", colors.onSurface)
-                paint.color(R.id.fork_widget_detail, "setTextColor", colors.onSurfaceVariant)
+                paint.color(R.id.fork_widget_steps, "setTextColor", number)
+                paint.color(R.id.fork_widget_detail, "setTextColor", label)
                 paint.color(R.id.fork_widget_badge_shape, "setColorFilter", colors.primaryContainer)
                 paint.color(R.id.fork_widget_badge_icon, "setColorFilter", colors.onPrimaryContainer)
                 val density = context.resources.displayMetrics.density
@@ -247,30 +246,40 @@ object ForkWidgets {
                 views.setInt(R.id.fork_widget_badge_shape, "setMaxHeight", badge)
                 views.setInt(R.id.fork_widget_badge_icon, "setMaxWidth", (badge * 0.62f).roundToInt())
                 views.setInt(R.id.fork_widget_badge_icon, "setMaxHeight", (badge * 0.62f).roundToInt())
-                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, 28f * scale)
-                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, 14f * scale)
+                // The padding on both sides, the badge and the space after it.
+                val room = size.width - 2 * PADDING - 48f * scale - 14f
+                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, fitSp(context, stepsText, NUMBER_SP * scale, room))
+                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, fitSp(context, content.distance, LABEL_SP * scale, room))
             }
             WidgetConfigType.COMPACT -> {
                 views.setTextViewText(R.id.fork_widget_steps, stepsText)
                 views.setTextViewText(R.id.fork_widget_detail, content.distance)
                 views.setViewVisibility(R.id.fork_widget_steps, visible(values.showSteps))
                 views.setViewVisibility(R.id.fork_widget_detail, visible(values.showDistance))
-                paint.color(R.id.fork_widget_steps, "setTextColor", colors.onPrimaryContainer)
-                paint.color(R.id.fork_widget_detail, "setTextColor", colors.onPrimaryContainer)
-                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, fitSp(context, stepsText, 24f * scale, size.width - 16f, bold = true))
-                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, fitSp(context, content.distance, 13f * scale, size.width - 16f, bold = false))
+                paint.color(R.id.fork_widget_steps, "setTextColor", number)
+                paint.color(R.id.fork_widget_detail, "setTextColor", label)
+                // Centered on one home screen square, so the text may come closer to the edge than elsewhere.
+                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, fitSp(context, stepsText, NUMBER_SP * scale, size.width - PADDING))
+                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, fitSp(context, content.distance, LABEL_SP * scale, size.width - PADDING))
             }
             WidgetConfigType.PLAIN -> {
-                // Upstream's plural, with the number set large and bold.
+                // Upstream's plural, split into the number and the word after it.
                 val quantity = if (values.stepCountFormat == WidgetStepCountFormat.SHORT && content.steps >= 1_000) 1_000_000 else content.steps
                 val text = context.resources.getQuantityString(R.plurals.steps_formatted, quantity, stepsText)
-                views.setTextViewText(R.id.fork_widget_steps, emphasize(text, stepsText))
-                paint.color(R.id.fork_widget_steps, "setTextColor", colors.onSurface)
-                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, 20f * scale)
+                val word = if (text.startsWith(stepsText)) text.removePrefix(stepsText).trim() else ""
+                val count = if (word.isEmpty()) text else stepsText
+                views.setTextViewText(R.id.fork_widget_steps, count)
+                views.setTextViewText(R.id.fork_widget_detail, word)
+                views.setViewVisibility(R.id.fork_widget_detail, visible(word.isNotEmpty()))
+                paint.color(R.id.fork_widget_steps, "setTextColor", number)
+                paint.color(R.id.fork_widget_detail, "setTextColor", label)
+                val room = size.width - 2 * PADDING - if (word.isEmpty()) 0f else 5f + textDp(context, word, LABEL_SP * scale)
+                views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, fitSp(context, count, NUMBER_SP * scale, room))
+                views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, LABEL_SP * scale)
             }
             WidgetConfigType.RING -> {
                 val ring = if (!wide) size else size.copy(width = size.width * RING_SHARE, largeWidth = size.largeWidth * RING_SHARE)
-                bindRing(context, views, paint, colors, content, values, ring, stepsText, fit = wide)
+                bindRing(context, views, paint, colors, content, values, ring, stepsText)
                 if (wide) bindWeek(context, views, paint, colors, content.week, size)
             }
         }
@@ -286,8 +295,6 @@ object ForkWidgets {
         values: WidgetConfigValues,
         size: ForkWidgetSize,
         stepsText: String,
-        /** Shrinks the number to stay inside the ring, for a large content size. */
-        fit: Boolean,
     ) {
         val scale = values.textScale / 100f
         val density = context.resources.displayMetrics.density
@@ -315,10 +322,11 @@ object ForkWidgets {
             R.id.fork_widget_detail,
             if (hasGoal) NumberFormat.getIntegerInstance().format((progress * 100f).toInt()) + "%" else content.distance,
         )
-        val wantedSp = (ringDp * 0.19f).coerceIn(16f, 44f) * scale
-        val stepsSp = if (fit) fitSp(context, stepsText, wantedSp, ringDp * 0.68f, bold = true) else wantedSp
+        // A large ring gets a larger number, a small one a number that stays inside it.
+        val wantedSp = (ringDp * 0.19f).coerceIn(NUMBER_SP, 44f) * scale
+        val stepsSp = fitSp(context, stepsText, wantedSp, ringDp * 0.68f)
         views.setTextViewTextSize(R.id.fork_widget_steps, TypedValue.COMPLEX_UNIT_SP, stepsSp)
-        views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, (stepsSp * 0.46f).coerceAtLeast(11f))
+        views.setTextViewTextSize(R.id.fork_widget_detail, TypedValue.COMPLEX_UNIT_SP, (stepsSp * LABEL_SP / NUMBER_SP).coerceAtLeast(11f))
     }
 
     /** Seven dots that fill up with the steps of their day. A day that made its goal is a cookie. */
@@ -342,8 +350,13 @@ object ForkWidgets {
         val title = if (week.last().goal > 0) context.getString(R.string.fork_widget_week, week.count { it.reached }, week.size)
         else context.getString(R.string.fork_widget_week_total, Util.formatSteps(week.sumOf { it.steps }), week.size)
         views.setTextViewText(R.id.fork_widget_week_title, title)
-        paint.color(R.id.fork_widget_week_title, "setTextColor", colors.onSurface)
+        paint.color(R.id.fork_widget_week_title, "setTextColor", colors.onSurfaceVariant)
     }
+
+    /** What the widgets of Stepsy, Clock and Trekk share, next to the colors in values-v31/fork_widget.xml. */
+    private const val NUMBER_SP = 28f
+    private const val LABEL_SP = 13f
+    private const val PADDING = 16f
 
     /** The ring's share of a wide widget, as in fork_widget_ring_week.xml. */
     private const val RING_SHARE = 0.46f
@@ -361,25 +374,19 @@ object ForkWidgets {
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
 
     /** [sp], or the largest smaller size at which [text] fits [widthDp] on one line. A compact widget can be one square wide. */
-    internal fun fitSp(context: Context, text: String, sp: Float, widthDp: Float, bold: Boolean): Float {
+    internal fun fitSp(context: Context, text: String, sp: Float, widthDp: Float): Float {
+        val needed = textDp(context, text, sp)
+        return if (needed <= widthDp || needed <= 0f) sp else (sp * widthDp / needed).coerceAtLeast(8f)
+    }
+
+    /** The width of [text] in dp, in the medium weight every widget text has. */
+    private fun textDp(context: Context, text: String, sp: Float): Float {
         val metrics = context.resources.displayMetrics
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics)
-            typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        // The medium weight of the second line runs a little wider than the normal one measured here.
-        val needed = paint.measureText(text) * if (bold) 1f else 1.04f
-        val room = widthDp * metrics.density
-        return if (needed <= room || needed <= 0f) sp else (sp * room / needed).coerceAtLeast(8f)
-    }
-
-    private fun emphasize(text: String, number: String): CharSequence {
-        val start = text.indexOf(number)
-        if (start < 0) return text
-        return SpannableString(text).apply {
-            setSpan(StyleSpan(Typeface.BOLD), start, start + number.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(RelativeSizeSpan(1.7f), start, start + number.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
+        return paint.measureText(text) / metrics.density
     }
 
     /** Sets colors so the launcher can switch them with the system's dark mode on Android 12+. */

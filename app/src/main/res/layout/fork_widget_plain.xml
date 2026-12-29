@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Plain widget: "8,432 steps" with the number set large and bold. -->
+<!-- Plain widget: "8,432 steps" with the number set large. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -14,17 +14,35 @@
         android:src="@drawable/fork_widget_bg"
         android:tint="@color/fork_widget_dynamic_surface" />
 
-    <TextView
-        android:id="@+id/fork_widget_steps"
-        android:textColor="@color/fork_widget_dynamic_on_surface"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
-        android:fontFamily="sans-serif-medium"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:paddingHorizontal="20dp"
-        android:textSize="20sp" />
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
+
+        <TextView
+            android:id="@+id/fork_widget_steps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.02"
+            android:maxLines="1"
+            android:textColor="@color/fork_widget_dynamic_on_surface"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/fork_widget_detail"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+            android:textSize="13sp" />
+    </LinearLayout>
 
     <ImageView
         android:id="@+id/fork_widget_paused"

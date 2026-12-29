@@ -9,27 +9,27 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center_vertical"
-        android:baselineAligned="true"
         android:orientation="horizontal"
-        android:paddingHorizontal="20dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif"
-            android:includeFontPadding="false"
-            android:text="8432"
-            android:textColor="@color/fork_widget_dynamic_on_surface"
-            android:textSize="34sp"
-            android:textStyle="bold" />
+        android:paddingHorizontal="16dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
-            android:text=" steps"
+            android:letterSpacing="-0.02"
+            android:text="8432"
             android:textColor="@color/fork_widget_dynamic_on_surface"
-            android:textSize="20sp" />
+            android:textSize="28sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:text="steps"
+            android:textColor="@color/fork_widget_dynamic_on_surface_variant"
+            android:textSize="13sp" />
     </LinearLayout>
 </FrameLayout>
