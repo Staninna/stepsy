@@ -22,9 +22,11 @@
         android:required="true" />
 
     <!-- fork: Seedvault backup rules (dataExtractionRules, fullBackupContent) -->
+    <!-- fork: a back swipe shows where it goes, on by itself only from targetSdk 36 (enableOnBackInvokedCallback) -->
     <application
         android:name=".App"
         android:allowBackup="true"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/fork_data_extraction_rules"
         android:fullBackupContent="@xml/fork_backup_rules"
         android:icon="${icon}"
