@@ -37,7 +37,8 @@ import com.nvllz.stepsy.fork.common.Group
 import com.nvllz.stepsy.fork.common.SectionTitle
 
 internal const val URL_UPSTREAM = "https://github.com/nvllz/stepsy"
-private const val URL_RELEASES = "$URL_UPSTREAM/releases"
+/** This fork's own notes. The original's releases can't be installed over it. */
+private const val URL_RELEASES = "https://github.com/Staninna/stepsy/releases"
 private const val URL_ISSUES = "$URL_UPSTREAM/issues"
 private const val URL_AUTHOR = "https://github.com/nvllz"
 private const val URL_ORIGINAL = "https://github.com/0xf4b1/motionmate"
