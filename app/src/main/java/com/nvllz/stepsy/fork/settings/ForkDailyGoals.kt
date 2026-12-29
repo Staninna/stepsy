@@ -54,6 +54,7 @@ import com.nvllz.stepsy.R
 import com.nvllz.stepsy.fork.common.Group
 import com.nvllz.stepsy.fork.common.SectionTitle
 import com.nvllz.stepsy.fork.common.ShapeBadge
+import com.nvllz.stepsy.fork.day.GoalHistory
 import com.nvllz.stepsy.fork.nudge.EveningNudge
 import com.nvllz.stepsy.service.MotionService
 import com.nvllz.stepsy.util.AppPreferences
@@ -158,6 +159,7 @@ fun ForkDailyGoalsScreen(onBack: () -> Unit) {
         setGoal = { value ->
             scope.launch {
                 AppPreferences.dailyGoalTarget = value
+                GoalHistory.sync(ctx.applicationContext, value) // now, or it counts from the day the app opens next
                 push(progress, value)
                 WidgetManager.updateAllWidgets(ctx)
             }
