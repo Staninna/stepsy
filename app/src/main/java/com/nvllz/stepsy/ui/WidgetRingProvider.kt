@@ -227,4 +227,8 @@ class WidgetRingProvider : AppWidgetProvider() {
             updateWidget(context, id, steps)
         }
     }
+
+    // fork: a ring made wide shows its week at once, not after the next steps
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: android.os.Bundle) =
+        updateWidget(context, appWidgetId, AppPreferences.steps)
 }
