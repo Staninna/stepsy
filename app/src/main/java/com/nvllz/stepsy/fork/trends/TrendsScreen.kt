@@ -245,7 +245,7 @@ private fun PeriodBar(
                         Icon(painterResource(R.drawable.ic_fork_stats_calendar_range), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(6.dp))
                     }
-                    Text(periodTitle(period, dates), style = MaterialTheme.typography.titleLarge, maxLines = 1, textAlign = TextAlign.Center)
+                    Text(periodTitle(period, dates), style = MaterialTheme.typography.titleLarge, maxLines = 2, textAlign = TextAlign.Center)
                 }
                 periodSubtitle(period)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
