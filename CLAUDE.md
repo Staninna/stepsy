@@ -2,9 +2,9 @@
 
 A personal fork of nvllz/stepsy, maintained as a droid app and shipped as signed GitHub releases.
 The fork replaces every screen, dialog and widget with a Material 3 Expressive UI (wallpaper
-colors, Expressive shapes and motion), drops the milestone badges and adds more stats. Step
-counting, storage and backups stay upstream's. Load the droid skill with `/droid` before any
-branch, sync, signing or release work.
+colors, Expressive shapes and motion), drops the milestone badges and adds more stats. The step
+database and the backup format stay upstream's; step counting is upstream's service with fork hooks.
+Load the droid skill with `/droid` before any branch, sync, signing or release work.
 
 ## This repo
 
@@ -42,14 +42,19 @@ Every fork screen has a Robolectric screenshot test that writes PNGs to
 Run the unit tests and look at them after any UI change. They render on sdk 30, so the fallback
 palette shows; on a phone the colors follow the wallpaper.
 
+The emulator has no step sensor, and without one the service stops at once. A debug build takes
+sensor readings over adb instead (`fork/count/StepFeed.kt`), as a running total since boot:
+
+    adb shell am broadcast -a com.nvllz.stepsy.debug.READING -p com.nvllz.stepsy.debug --ei value 1200
+
 ## Fork code and hooks
 
 Each fork change is either in a fork file or marked where it touches upstream, so every upstream
 sync merges cleanly and a conflict shows at a glance whose line it is.
 
 - **New code goes in fork files**: `app/src/main/java/com/nvllz/stepsy/fork/` (`theme/`, `common/`,
-  `home/`, `trends/`, `records/`, `settings/`, `onboarding/`, `widget/`, `data/`, `day/`), tests in
-  `app/src/test/java/com/nvllz/stepsy/fork/`. Resources get a `fork_` prefix
+  `home/`, `trends/`, `records/`, `settings/`, `onboarding/`, `widget/`, `data/`, `day/`, `count/`,
+  `live/`, `nudge/`), tests in `app/src/test/java/com/nvllz/stepsy/fork/`. Resources get a `fork_` prefix
   (`values/fork_strings_<area>.xml`, `layout/fork_*`, `drawable/ic_fork_*`). Fork files need no markers.
 - **An upstream file gets a hook, not logic.** A hook is the smallest edit that hands off to fork
   code, usually one call. Once it needs more than a call and a condition, move the body into a fork
@@ -84,6 +89,15 @@ sync merges cleanly and a conflict shows at a glance whose line it is.
   `BackupImport.finishImport` start it, refresh it, migrate history once and re-split imports.
   Before any history re-split it writes a JSON backup to `files/fork_backups/` (newest 3 kept)
   and to the auto-backup folder.
+- **The sensor's last reading outlives everything but a pause and a reboot** (`fork/count/`).
+  Upstream set `mLastSteps = -1` on every app visit, edit and new day, and lost the steps since the
+  last reading each time. In `MotionService` every write of `AppPreferences.steps` is followed by
+  `saveReading()`, so reading and count always match; a saved pair that doesn't is ignored.
+- **A past day is measured against the goal it had.** Ask `GoalHistory.read(context).on(date)`
+  (table `goals` in `fork_day.db`); `AppPreferences.dailyGoalTarget` is only the goal of now. A
+  screen that changes the goal calls `GoalHistory.sync` right away.
+- **The evening nudge replaces upstream's percent reminders** and reuses their switch and channel.
+  `MidnightResetReceiver` sets its alarm again wherever it sets its own.
 - **In a sync conflict on a `fork:` line,** take upstream's version of the line and put the hook
   back on top of it.
 
@@ -103,3 +117,4 @@ sync, read upstream's diff for these and port what matters to the fork side:
 | `ui/theme/` | `fork/theme/` |
 | New settings keys in `util/AppPreferences.kt` | the fork settings screen |
 | `service/MotionService.kt` (`recordSlot`, `slotFor`, `flushSlots`, `seedSlots`, the rollover in `handleStepUpdate`, `onCreate`/`onDestroy` for `ScreenLog`), `util/Util.kt` (`label`, `calendar`, `nextLabelChangeMs`), `util/BackupImport.kt`, the `History`/`Slots` schema in `util/Database.kt` | `fork/day/` |
+| `service/MotionService.kt` (any new `mLastSteps = -1` or write of `AppPreferences.steps`, the live notification) | `fork/count/`, `fork/live/` |
